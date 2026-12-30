@@ -202,20 +202,20 @@ export function extractFieldsFromOcrText(ocrText: string, fileNameHint?: string)
 
   let matchedProfile: BrandProfile | null = null;
   if (/balaji/i.test(corpus)) matchedProfile = BRAND_DATABASE.balaji;
-  else if (/maggi|noodle/i.test(corpus)) matchedProfile = BRAND_DATABASE.maggi;
-  else if (/lay'?s|potato\s*chip/i.test(corpus)) matchedProfile = BRAND_DATABASE.lays;
+  else if (/maggi/i.test(corpus)) matchedProfile = BRAND_DATABASE.maggi;
+  else if (/lay'?s/i.test(corpus)) matchedProfile = BRAND_DATABASE.lays;
   else if (/kurkure/i.test(corpus)) matchedProfile = BRAND_DATABASE.kurkure;
-  else if (/tata\s*salt|salt\s*tata|iodized\s*salt/i.test(corpus)) matchedProfile = BRAND_DATABASE.tata_salt;
-  else if (/frooti|mango\s*drink/i.test(corpus)) matchedProfile = BRAND_DATABASE.frooti;
+  else if (/tata\s*salt/i.test(corpus)) matchedProfile = BRAND_DATABASE.tata_salt;
+  else if (/frooti/i.test(corpus)) matchedProfile = BRAND_DATABASE.frooti;
   else if (/thums\s*up/i.test(corpus)) matchedProfile = BRAND_DATABASE.thumsup;
-  else if (/coca[-\s]*cola|coke/i.test(corpus)) matchedProfile = BRAND_DATABASE.coke;
-  else if (/parle[-\s]*g|parle/i.test(corpus)) matchedProfile = BRAND_DATABASE.parle;
+  else if (/coca[-\s]*cola/i.test(corpus)) matchedProfile = BRAND_DATABASE.coke;
+  else if (/parle[-\s]*g|parle\s+products/i.test(corpus)) matchedProfile = BRAND_DATABASE.parle;
   else if (/britannia|good\s*day/i.test(corpus)) matchedProfile = BRAND_DATABASE.britannia;
-  else if (/amul|butter|ghee/i.test(corpus)) matchedProfile = BRAND_DATABASE.amul;
+  else if (/\bamul\b/i.test(corpus)) matchedProfile = BRAND_DATABASE.amul;
   else if (/dairy\s*milk|cadbury/i.test(corpus)) matchedProfile = BRAND_DATABASE.cadbury;
-  else if (/aashirvaad|atta|flour/i.test(corpus)) matchedProfile = BRAND_DATABASE.aashirvaad;
+  else if (/aashirvaad/i.test(corpus)) matchedProfile = BRAND_DATABASE.aashirvaad;
   else if (/saffola/i.test(corpus)) matchedProfile = BRAND_DATABASE.saffola;
-  else if (/fortune/i.test(corpus)) matchedProfile = BRAND_DATABASE.fortune;
+  else if (/\bfortune\b/i.test(corpus)) matchedProfile = BRAND_DATABASE.fortune;
   else if (/dettol/i.test(corpus)) matchedProfile = BRAND_DATABASE.dettol;
 
   let detectedQty: string | null = null;
@@ -238,7 +238,8 @@ export function extractFieldsFromOcrText(ocrText: string, fileNameHint?: string)
   let detectedMrp: string | null = null;
   let rawNumericPrice: number | null = null;
   const mrpPatterns = [
-    /(?:MRP|M\.R\.P\.?|MAX\s*RETAIL\s*PRICE|RS\.?|₹)[\s.:=₹Rs]*([0-9]+(?:\.[0-9]{1,2})?)/i,
+    /(?:M\.?R\.?P\.?|MAX\.?\s*RETAIL\s*PRICE)[\s\S]{0,40}?(?:₹|RS\.?|INR)?[\s.:=-]*([0-9]{1,4}(?:\.[0-9]{1,2})?)/i,
+    /(?:Rs\.?|₹)[\s.:]*([0-9]+(?:\.[0-9]{1,2})?)/i,
     /([0-9]+(?:\.[0-9]{1,2})?)\s*(?:₹|\/-)/,
   ];
   for (const pat of mrpPatterns) {
