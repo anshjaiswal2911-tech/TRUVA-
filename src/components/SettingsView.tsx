@@ -12,6 +12,7 @@ import { Product } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { hasGrokApiKey, setGrokApiKey, testGrokApiKey } from '../services/grokVisionService';
+import { hasGeminiApiKey, setGeminiApiKey, testGeminiApiKey } from '../services/geminiVisionService';
 
 interface SettingsViewProps {
   onSignOut: () => void;
@@ -26,6 +27,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [notifsEnabled, setNotifsEnabled] = useState(true);
   const [grokInputKey, setGrokInputKey] = useState('');
+  const [geminiInputKey, setGeminiInputKey] = useState('');
   const [grokTestStatus, setGrokTestStatus] = useState<{ success: boolean; message: string } | null>(null);
   const [isTestingGrok, setIsTestingGrok] = useState(false);
   const [hapticsEnabled, setHapticsState] = useState(() => isHapticsEnabled());
@@ -204,9 +206,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
                   <span className="material-symbols-outlined text-[20px]">document_scanner</span>
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-sm md:text-base font-bold text-[#191c1a]">Label Vision Engine (Grok)</span>
+                  <span className="text-sm md:text-base font-bold text-[#191c1a]">Free OCR &amp; Vision Keys</span>
                   <span className="text-xs text-[#707973]">
-                    {hasGrokApiKey() ? 'Grok API key connected · On-device OCR fallback ready' : 'Configure xAI Grok API key for live package reading'}
+                    {hasGeminiApiKey()
+                      ? 'Free Gemini Vision + Tesseract OCR + Open Food Facts active'
+                      : hasGrokApiKey()
+                      ? 'Grok Vision + Tesseract OCR + Open Food Facts active'
+                      : '100% Free Tesseract OCR + Open Food Facts Barcode active'}
                   </span>
                 </div>
               </div>
@@ -373,12 +379,55 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
 
             {activeModal === 'vision' && (
               <div className="space-y-3.5 text-xs text-[#404943]">
-                <p className="leading-relaxed">
-                  TRUVA uses <strong>xAI Grok Vision</strong> to read real product names, MRPs, net weights, dates, and manufacturer details directly from uploaded package photos, falling back to on-device OCR if offline.
-                </p>
+                <div className="p-3 rounded-xl bg-[#dcfce7]/50 border border-[#95d4b3] text-[#0f5238]">
+                  <strong>100% Free Built-In Mode Active:</strong> On-device Tesseract OCR + Chrome BarcodeDetector + Open Food Facts public registry work automatically with zero API keys or billing.
+                </div>
 
-                <div className="space-y-2">
-                  <label className="block font-bold text-[#191c1a]">Override / Update Grok API Key (Optional)</label>
+                <div className="space-y-2 pt-1">
+                  <label className="block font-bold text-[#191c1a]">
+                    Optional Free Google Gemini API Key (from aistudio.google.com)
+                  </label>
+                  <input
+                    type="password"
+                    value={geminiInputKey}
+                    onChange={(e) => setGeminiInputKey(e.target.value)}
+                    placeholder="AIza..."
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#bfc9c1] bg-[#f8faf6] font-mono text-xs outline-none focus:border-[#0f5238]"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGeminiApiKey(geminiInputKey);
+                        setGrokTestStatus({
+                          success: true,
+                          message: geminiInputKey.trim()
+                            ? 'Free Gemini API key saved in browser.'
+                            : 'Cleared Gemini key; using built-in free OCR + Open Food Facts.',
+                        });
+                      }}
+                      className="flex-1 py-2 rounded-xl bg-[#eef1ed] hover:bg-[#d8deda] text-[#191c1a] font-bold cursor-pointer"
+                    >
+                      Save Gemini Key
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isTestingGrok}
+                      onClick={async () => {
+                        setIsTestingGrok(true);
+                        const result = await testGeminiApiKey(geminiInputKey || undefined);
+                        setGrokTestStatus(result);
+                        setIsTestingGrok(false);
+                      }}
+                      className="flex-1 py-2 rounded-xl bg-[#0f5238] hover:bg-[#184835] text-white font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      {isTestingGrok ? 'Testing...' : 'Test Gemini Key'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-2 border-t border-[#e1e3df]">
+                  <label className="block font-bold text-[#191c1a]">Optional xAI Grok Key</label>
                   <input
                     type="password"
                     value={grokInputKey}
@@ -394,13 +443,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
                         setGrokTestStatus({
                           success: true,
                           message: grokInputKey.trim()
-                            ? 'Custom Grok key saved in browser.'
-                            : 'Cleared custom key; using environment key if set.',
+                            ? 'Grok key saved in browser.'
+                            : 'Cleared Grok key.',
                         });
                       }}
                       className="flex-1 py-2 rounded-xl bg-[#eef1ed] hover:bg-[#d8deda] text-[#191c1a] font-bold cursor-pointer"
                     >
-                      Save Key
+                      Save Grok Key
                     </button>
                     <button
                       type="button"
@@ -411,9 +460,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
                         setGrokTestStatus(result);
                         setIsTestingGrok(false);
                       }}
-                      className="flex-1 py-2 rounded-xl bg-[#0f5238] hover:bg-[#184835] text-white font-bold cursor-pointer disabled:opacity-60"
+                      className="flex-1 py-2 rounded-xl bg-[#191c1a] hover:bg-[#333] text-white font-bold cursor-pointer disabled:opacity-60"
                     >
-                      {isTestingGrok ? 'Testing...' : 'Test Grok Key'}
+                      Test Grok Key
                     </button>
                   </div>
                 </div>

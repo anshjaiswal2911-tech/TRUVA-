@@ -3,6 +3,7 @@ import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Product } from '../types';
 import { MOCK_PRODUCTS } from '../data/mockProducts';
 import { triggerSelectionHaptic, triggerHaptic } from '../services/haptics';
+import { fetchOpenFoodFactsByBarcode } from '../services/openFoodFactsService';
 
 interface NewInspectionViewProps {
   onStartScan: (product: Product, customImage?: string, fileBlob?: File | Blob) => void;
@@ -83,8 +84,30 @@ export const NewInspectionView: React.FC<NewInspectionViewProps> = ({
   const [dragActive, setDragActive] = useState(false);
   const [useCamera, setUseCamera] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [barcodeInput, setBarcodeInput] = useState('');
+  const [isLookingUpBarcode, setIsLookingUpBarcode] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  const handleBarcodeLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = barcodeInput.replace(/\D/g, '');
+    if (cleaned.length < 8) {
+      setCameraError('Enter a valid 8–14 digit barcode printed on the packet (e.g. 8901058852362).');
+      return;
+    }
+    setCameraError(null);
+    setIsLookingUpBarcode(true);
+    triggerSelectionHaptic();
+    const res = await fetchOpenFoodFactsByBarcode(cleaned);
+    setIsLookingUpBarcode(false);
+    if (res.found && res.product && onSelectProduct) {
+      triggerHaptic('success');
+      onSelectProduct(res.product);
+    } else {
+      setCameraError(`Barcode ${cleaned} was not found in Open Food Facts. Upload a photo of the label instead.`);
+    }
+  };
 
   const startCamera = async () => {
     triggerSelectionHaptic();
@@ -341,26 +364,54 @@ export const NewInspectionView: React.FC<NewInspectionViewProps> = ({
               </button>
             </div>
 
-            {/* Desktop Instant Sample Testing Presets */}
+            {/* Free Barcode Lookup (Open Food Facts) */}
+            {onSelectProduct && (
+              <form
+                onSubmit={handleBarcodeLookup}
+                className="w-full mt-4 pt-3.5 border-t border-[#bfc9c1]/40 flex flex-col gap-2 text-left"
+              >
+                <label htmlFor="barcodeLookupInput" className="text-xs font-bold text-[#191c1a]">
+                  Or look up any packet by barcode (100% Free)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="barcodeLookupInput"
+                    type="text"
+                    inputMode="numeric"
+                    value={barcodeInput}
+                    onChange={(e) => setBarcodeInput(e.target.value)}
+                    placeholder="e.g. 8901491101837 (Lay's) or 8901063092617"
+                    className="flex-1 px-3 py-2.5 rounded-xl border border-[#bfc9c1]/80 bg-[#f8faf6] font-mono text-xs outline-none focus:border-[#0f5238]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isLookingUpBarcode}
+                    className="px-4 py-2.5 rounded-xl bg-[#0f5238] hover:bg-[#184835] text-white text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-60"
+                  >
+                    {isLookingUpBarcode ? 'Checking...' : 'Check'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Quick Sample Previews */}
             {onSelectProduct && (
               <div className="w-full mt-4 pt-3.5 border-t border-[#bfc9c1]/40 hidden sm:flex flex-col gap-2">
                 <div className="flex items-center justify-between text-xs text-[#707973]">
-                  <span className="font-semibold text-[#191c1a]">Or test with standard regulatory samples:</span>
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-[#0f5238]">Instant Ingestion</span>
+                  <span className="font-semibold text-[#191c1a]">Or open a sample inspection:</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       triggerSelectionHaptic();
-                      const sample = MOCK_PRODUCTS[0];
-                      onSelectProduct(sample);
+                      onSelectProduct(MOCK_PRODUCTS[0]);
                     }}
                     className="p-2.5 px-3 rounded-xl bg-[#f8faf6] hover:bg-[#ebf3ea] border border-[#bfc9c1]/40 hover:border-[#0f5238]/40 transition-all text-left flex items-center gap-2.5 cursor-pointer group shadow-2xs"
                   >
-                    <span className="material-symbols-outlined text-[20px] text-[#0f5238] group-hover:scale-110 transition-transform">eco</span>
+                    <span className="material-symbols-outlined text-[20px] text-[#0f5238]">verified</span>
                     <div className="truncate">
-                      <span className="text-[11px] font-bold text-[#191c1a] block truncate">Pure Honey 500g</span>
+                      <span className="text-[11px] font-bold text-[#191c1a] block truncate">{MOCK_PRODUCTS[0].name}</span>
                       <span className="text-[10px] text-[#0f5238] font-semibold">Rule 6 Compliant</span>
                     </div>
                   </button>
@@ -368,15 +419,14 @@ export const NewInspectionView: React.FC<NewInspectionViewProps> = ({
                     type="button"
                     onClick={() => {
                       triggerSelectionHaptic();
-                      const sample = MOCK_PRODUCTS[1] || MOCK_PRODUCTS[0];
-                      onSelectProduct(sample);
+                      onSelectProduct(MOCK_PRODUCTS[2] || MOCK_PRODUCTS[1]);
                     }}
-                    className="p-2.5 px-3 rounded-xl bg-[#f8faf6] hover:bg-[#fff0ed] border border-[#bfc9c1]/40 hover:border-[#ba1a1a]/40 transition-all text-left flex items-center gap-2.5 cursor-pointer group shadow-2xs"
+                    className="p-2.5 px-3 rounded-xl bg-[#f8faf6] hover:bg-[#ebf3ea] border border-[#bfc9c1]/40 hover:border-[#0f5238]/40 transition-all text-left flex items-center gap-2.5 cursor-pointer group shadow-2xs"
                   >
-                    <span className="material-symbols-outlined text-[20px] text-[#ba1a1a] group-hover:scale-110 transition-transform">warning</span>
+                    <span className="material-symbols-outlined text-[20px] text-[#0f5238]">inventory_2</span>
                     <div className="truncate">
-                      <span className="text-[11px] font-bold text-[#191c1a] block truncate">Olive Oil 1L</span>
-                      <span className="text-[10px] text-[#ba1a1a] font-semibold">Flagged Violation</span>
+                      <span className="text-[11px] font-bold text-[#191c1a] block truncate">{(MOCK_PRODUCTS[2] || MOCK_PRODUCTS[1]).name}</span>
+                      <span className="text-[10px] text-[#404943] font-semibold">Sample Basket</span>
                     </div>
                   </button>
                 </div>

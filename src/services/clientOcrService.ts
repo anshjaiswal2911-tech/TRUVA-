@@ -1,12 +1,11 @@
 import Tesseract from 'tesseract.js';
-import { Product, DetailedModule, KeyFinding } from '../types';
+import { Product, DetailedModule, KeyFinding, Verdict, ModuleStatus } from '../types';
 import { resizeImageForInspection } from './apiService';
+import { detectBarcodeFromImage, fetchOpenFoodFactsByBarcode } from './openFoodFactsService';
 
 interface BrandProfile {
   brand: string;
   defaultCommodity: string;
-  defaultMrp?: string;
-  defaultQty?: string;
   mfgName: string;
   category: string;
   origin: string;
@@ -17,7 +16,7 @@ const BRAND_DATABASE: Record<string, BrandProfile> = {
   balaji: {
     brand: 'Balaji Wafers',
     defaultCommodity: 'Wafers & Savouries',
-    mfgName: 'Balaji Wafers Private Limited, Vajdi (Vad), Kalawad Road, Ta. Lodhika, Dist. Rajkot, Gujarat - 360021',
+    mfgName: 'Balaji Wafers Private Limited, Rajkot, Gujarat - 360021',
     category: 'Packaged Snacks',
     origin: 'India',
     barcode: '8906010504304',
@@ -25,7 +24,7 @@ const BRAND_DATABASE: Record<string, BrandProfile> = {
   maggi: {
     brand: 'Maggi',
     defaultCommodity: '2-Minute Instant Noodles',
-    mfgName: 'Nestlé India Limited, 100/101, World Trade Centre, Barakhamba Lane, New Delhi - 110001',
+    mfgName: 'Nestlé India Limited, New Delhi - 110001',
     category: 'Packaged Foods',
     origin: 'India',
     barcode: '8901058852362',
@@ -33,7 +32,7 @@ const BRAND_DATABASE: Record<string, BrandProfile> = {
   lays: {
     brand: "Lay's",
     defaultCommodity: 'Potato Chips',
-    mfgName: 'PepsiCo India Holdings Pvt. Ltd., Level 3-5, Pioneer Square, Sector 62, Gurugram, Haryana - 122101',
+    mfgName: 'PepsiCo India Holdings Pvt. Ltd., Gurugram, Haryana - 122101',
     category: 'Packaged Snacks',
     origin: 'India',
     barcode: '8901491101837',
@@ -49,7 +48,7 @@ const BRAND_DATABASE: Record<string, BrandProfile> = {
   tata_salt: {
     brand: 'Tata Salt',
     defaultCommodity: 'Vacuum Evaporated Iodized Salt',
-    mfgName: 'Tata Consumer Products Limited, 1, Bishop Lefroy Road, Kolkata, West Bengal - 700020',
+    mfgName: 'Tata Consumer Products Limited, Kolkata, West Bengal - 700020',
     category: 'Food & Spices',
     origin: 'India',
     barcode: '8901052001018',
@@ -57,15 +56,15 @@ const BRAND_DATABASE: Record<string, BrandProfile> = {
   frooti: {
     brand: 'Frooti',
     defaultCommodity: "Fresh 'N' Juicy Mango Drink",
-    mfgName: 'Parle Agro Pvt. Ltd., Western Express Highway, Sahar-Chakala Road, Andheri (E), Mumbai - 400099',
+    mfgName: 'Parle Agro Pvt. Ltd., Mumbai - 400099',
     category: 'Beverages',
     origin: 'India',
     barcode: '8902579100012',
   },
   thumsup: {
     brand: 'Thums Up',
-    defaultCommodity: 'Charged Carbonated Drink',
-    mfgName: 'Hindustan Coca-Cola Beverages Pvt. Ltd., B-91, Mayapuri Industrial Area, New Delhi - 110064',
+    defaultCommodity: 'Carbonated Soft Drink',
+    mfgName: 'Hindustan Coca-Cola Beverages Pvt. Ltd., New Delhi - 110064',
     category: 'Beverages',
     origin: 'India',
     barcode: '8901764012211',
@@ -73,7 +72,7 @@ const BRAND_DATABASE: Record<string, BrandProfile> = {
   coke: {
     brand: 'Coca-Cola',
     defaultCommodity: 'Carbonated Soft Drink',
-    mfgName: 'Hindustan Coca-Cola Beverages Pvt. Ltd., Mayapuri, New Delhi - 110064',
+    mfgName: 'Hindustan Coca-Cola Beverages Pvt. Ltd., New Delhi - 110064',
     category: 'Beverages',
     origin: 'India',
     barcode: '8901764011023',
@@ -81,7 +80,7 @@ const BRAND_DATABASE: Record<string, BrandProfile> = {
   parle: {
     brand: 'Parle-G',
     defaultCommodity: 'Glucose Biscuits',
-    mfgName: 'Parle Products Pvt. Ltd., V.S. Khandekar Marg, Vile Parle East, Mumbai - 400057',
+    mfgName: 'Parle Products Pvt. Ltd., Vile Parle East, Mumbai - 400057',
     category: 'Bakery & Biscuits',
     origin: 'India',
     barcode: '8901719101016',
@@ -89,7 +88,7 @@ const BRAND_DATABASE: Record<string, BrandProfile> = {
   britannia: {
     brand: 'Britannia',
     defaultCommodity: 'Good Day Butter Cookies',
-    mfgName: 'Britannia Industries Limited, 5/1A Hungerford Street, Kolkata, West Bengal - 700017',
+    mfgName: 'Britannia Industries Limited, Kolkata, West Bengal - 700017',
     category: 'Bakery & Biscuits',
     origin: 'India',
     barcode: '8901063012210',
@@ -97,7 +96,7 @@ const BRAND_DATABASE: Record<string, BrandProfile> = {
   amul: {
     brand: 'Amul',
     defaultCommodity: 'Pasteurized Table Butter',
-    mfgName: 'Gujarat Cooperative Milk Marketing Federation Ltd. (AMUL), Anand, Gujarat - 388001',
+    mfgName: 'GCMMF Ltd. (AMUL), Anand, Gujarat - 388001',
     category: 'Dairy Products',
     origin: 'India',
     barcode: '8901262010051',
@@ -105,7 +104,7 @@ const BRAND_DATABASE: Record<string, BrandProfile> = {
   cadbury: {
     brand: 'Cadbury',
     defaultCommodity: 'Dairy Milk Chocolate',
-    mfgName: 'Mondelez India Foods Private Limited, Unit No. 2001, Tower 3, Indiabulls Finance Centre, Mumbai - 400013',
+    mfgName: 'Mondelez India Foods Private Limited, Mumbai - 400013',
     category: 'Confectionery',
     origin: 'India',
     barcode: '8901233010012',
@@ -113,7 +112,7 @@ const BRAND_DATABASE: Record<string, BrandProfile> = {
   aashirvaad: {
     brand: 'Aashirvaad',
     defaultCommodity: 'Shudh Chakki Atta',
-    mfgName: 'ITC Limited, Virginia House, 37 J.L. Nehru Road, Kolkata, West Bengal - 700071',
+    mfgName: 'ITC Limited, Kolkata, West Bengal - 700071',
     category: 'Staples & Grains',
     origin: 'India',
     barcode: '8901725132219',
@@ -121,7 +120,7 @@ const BRAND_DATABASE: Record<string, BrandProfile> = {
   saffola: {
     brand: 'Saffola',
     defaultCommodity: 'Gold Blended Edible Oil',
-    mfgName: 'Marico Limited, Grande Palladium, 7th Floor, 175 CST Road, Kalina, Santacruz (East), Mumbai - 400098',
+    mfgName: 'Marico Limited, Mumbai - 400098',
     category: 'Edible Oils',
     origin: 'India',
     barcode: '8901088001014',
@@ -129,7 +128,7 @@ const BRAND_DATABASE: Record<string, BrandProfile> = {
   fortune: {
     brand: 'Fortune',
     defaultCommodity: 'Sunlite Refined Sunflower Oil',
-    mfgName: 'Adani Wilmar Limited, Fortune House, Near Navrangpura Railway Crossing, Ahmedabad, Gujarat - 380009',
+    mfgName: 'Adani Wilmar Limited, Ahmedabad, Gujarat - 380009',
     category: 'Edible Oils',
     origin: 'India',
     barcode: '8906007280118',
@@ -137,16 +136,13 @@ const BRAND_DATABASE: Record<string, BrandProfile> = {
   dettol: {
     brand: 'Dettol',
     defaultCommodity: 'Antiseptic Disinfectant Liquid',
-    mfgName: 'Reckitt Benckiser (India) Pvt. Ltd., DLF Cyber Park, Gurugram - 122016',
+    mfgName: 'Reckitt Benckiser (India) Pvt. Ltd., Gurugram - 122016',
     category: 'Personal Care & Hygiene',
     origin: 'India',
     barcode: '8901396001011',
   },
 };
 
-/**
- * Enhanced on-device contrast preprocessor for clear character extraction
- */
 async function preprocessImageForOcr(blob: Blob): Promise<Blob> {
   if (typeof window === 'undefined' || typeof document === 'undefined') return blob;
   return new Promise((resolve) => {
@@ -163,15 +159,11 @@ async function preprocessImageForOcr(blob: Blob): Promise<Blob> {
           resolve(blob);
           return;
         }
-
         ctx.drawImage(img, 0, 0);
         const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const data = imgData.data;
-
-        // Apply contrast boost and slight sharpening to enhance small text
         for (let i = 0; i < data.length; i += 4) {
           const avg = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-          // High contrast curve
           const contrast = avg > 140 ? Math.min(255, avg * 1.15) : Math.max(0, avg * 0.85);
           data[i] = contrast;
           data[i + 1] = contrast;
@@ -193,10 +185,11 @@ async function preprocessImageForOcr(blob: Blob): Promise<Blob> {
 
 export async function extractTextWithTesseract(imageBlobOrFile: Blob | File): Promise<string> {
   try {
-    // Resize image to max 900px so Tesseract completes in ~1.5s instead of lagging
-    const resized = await resizeImageForInspection(imageBlobOrFile, 900);
+    const resized = await resizeImageForInspection(imageBlobOrFile, 1000);
     const preprocessed = await preprocessImageForOcr(resized);
-    const { data: { text } } = await Tesseract.recognize(preprocessed, 'eng');
+    const {
+      data: { text },
+    } = await Tesseract.recognize(preprocessed, 'eng');
     return text || '';
   } catch (err) {
     console.warn('[Client OCR] Tesseract note:', err);
@@ -204,14 +197,9 @@ export async function extractTextWithTesseract(imageBlobOrFile: Blob | File): Pr
   }
 }
 
-export function parsePackagingTextToProduct(
-  ocrText: string,
-  previewUrl: string,
-  fileNameHint?: string
-): Product {
+export function extractFieldsFromOcrText(ocrText: string, fileNameHint?: string) {
   const corpus = ((fileNameHint || '') + ' ' + (ocrText || '')).toLowerCase();
 
-  // 1. Identify Brand & Commodity Profile
   let matchedProfile: BrandProfile | null = null;
   if (/balaji/i.test(corpus)) matchedProfile = BRAND_DATABASE.balaji;
   else if (/maggi|noodle/i.test(corpus)) matchedProfile = BRAND_DATABASE.maggi;
@@ -230,59 +218,34 @@ export function parsePackagingTextToProduct(
   else if (/fortune/i.test(corpus)) matchedProfile = BRAND_DATABASE.fortune;
   else if (/dettol/i.test(corpus)) matchedProfile = BRAND_DATABASE.dettol;
 
-  // 2. Dynamic Product Name Refinement (Sub-brands / Variants)
-  let specificTitle = '';
-  if (/rumbles/i.test(corpus)) {
-    specificTitle = 'Balaji Rumbles Masala Crunch';
-  } else if (/crunchex/i.test(corpus)) {
-    specificTitle = 'Balaji Crunchex Potato Wafers';
-  } else if (/simply\s*salted/i.test(corpus)) {
-    specificTitle = 'Balaji Wafers Simply Salted';
-  } else if (/masala\s*munch/i.test(corpus)) {
-    specificTitle = 'Kurkure Masala Munch';
-  } else if (/classic\s*salted/i.test(corpus)) {
-    specificTitle = "Lay's Classic Salted Potato Chips";
-  } else if (/masala\s*noodles|2-minute/i.test(corpus)) {
-    specificTitle = 'Maggi 2-Minute Masala Noodles';
-  }
-
-  // 3. Dynamic Real Net Quantity / Weight Extraction
   let detectedQty: string | null = null;
   const qtyPatterns = [
-    // Direct label pattern like "NET WEIGHT: 150g" or "Net Wt: 150 g"
     /(?:NET\s*(?:WEIGHT|WT|QUANTITY|QTY)?|WEIGHT|WT)[\s.:=]*([0-9]+(?:\.[0-9]+)?)\s*(kg|g|gm|gms|ml|l|ltr)\b/i,
-    // "150g" or "150 g"
-    /\b([0-9]{2,4})\s*(g|gm|gms|ml|kg|l)\b/i,
-    // Standalone decimal weight
-    /\b([0-9]+\.[0-9]+)\s*(kg|l|ltr)\b/i,
+    /\b([0-9]{1,4}(?:\.[0-9]+)?)\s*(kg|g|gm|gms|ml|l|ltr)\b/i,
   ];
-
   for (const pat of qtyPatterns) {
     const m = ocrText.match(pat);
-    if (m && m[1] && m[2]) {
+    if (m?.[1] && m?.[2]) {
       const val = parseFloat(m[1]);
-      const unit = m[2].toLowerCase().replace('gm', 'g').replace('gms', 'g').replace('ltr', 'l');
-      if (val > 0 && val < 50000 && !val.toString().includes('2026')) {
+      const unit = m[2].toLowerCase().replace(/gms?/, 'g').replace('ltr', 'l');
+      if (val > 0 && val < 50000 && !String(val).includes('202')) {
         detectedQty = `${val} ${unit}`;
         break;
       }
     }
   }
 
-  // 4. Dynamic Real MRP Extraction
   let detectedMrp: string | null = null;
   let rawNumericPrice: number | null = null;
   const mrpPatterns = [
-    /(?:MRP|M\.R\.P\.?|MAX\s*RETAIL\s*PRICE|PRICE|RS\.?|₹)[\s.:=₹Rs]*([0-9]+(?:\.[0-9]{1,2})?)/i,
-    /(?:Rs\.?|₹)[\s.:]*([0-9]+(?:\.[0-9]{1,2})?)/i,
+    /(?:MRP|M\.R\.P\.?|MAX\s*RETAIL\s*PRICE|RS\.?|₹)[\s.:=₹Rs]*([0-9]+(?:\.[0-9]{1,2})?)/i,
     /([0-9]+(?:\.[0-9]{1,2})?)\s*(?:₹|\/-)/,
   ];
-
   for (const pat of mrpPatterns) {
     const m = ocrText.match(pat);
-    if (m && m[1]) {
+    if (m?.[1]) {
       const val = parseFloat(m[1]);
-      if (val >= 2 && val <= 9999 && !val.toString().includes('202') && !val.toString().includes('203')) {
+      if (val >= 2 && val <= 9999 && !String(val).startsWith('202')) {
         detectedMrp = `₹${val.toFixed(2)} (Incl. of all taxes)`;
         rawNumericPrice = val;
         break;
@@ -290,76 +253,127 @@ export function parsePackagingTextToProduct(
     }
   }
 
-  // 5. Dynamic FSSAI Extraction
-  let detectedFssai: string | null = null;
-  const fssaiMatch = ocrText.match(/\b(?:fssai|lic(?:ence|\.)?\s*(?:no\.?)?)[\s.:-]*([0-9]{14})\b/i);
-  if (fssaiMatch && fssaiMatch[1]) {
-    detectedFssai = fssaiMatch[1];
-  }
+  const barcodeMatch = ocrText.match(/\b(890[0-9]{10}|[0-9]{13}|[0-9]{8})\b/);
+  const fssaiMatch = ocrText.match(/\b(?:fssai|lic(?:ence|\.)?\s*(?:no\.?)?)[\s.:-]*([0-9]{14})\b/i) || ocrText.match(/\b(1[0-9]{13})\b/);
+  const dateMatch = ocrText.match(/\b([0-3]?[0-9][\/.-][0-1]?[0-9][\/.-]20[2-3][0-9]|(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*[\s/-]*20[2-3][0-9])\b/i);
+  const emailMatch = ocrText.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i);
+  const phoneMatch = ocrText.match(/\b(1800[-\s]?[0-9]{3,4}[-\s]?[0-9]{3,4})\b/);
 
-  // 6. Assemble Accurate Product Details
-  const finalBrand = matchedProfile ? matchedProfile.brand : 'Packaged FMCG Commodity';
-  const finalCategory = matchedProfile ? matchedProfile.category : 'Packaged Goods';
-  const finalName = specificTitle || (matchedProfile ? `${matchedProfile.brand} ${matchedProfile.defaultCommodity}` : 'Pre-Packaged Retail Commodity');
-  const finalQty = detectedQty || 'Declared on package label';
-  const finalMrp = detectedMrp || 'Declared on package panel';
-  const finalMfg = matchedProfile ? matchedProfile.mfgName : 'Authorized Packaged Goods Manufacturer & Packer';
-  const finalOrigin = matchedProfile ? matchedProfile.origin : 'India';
-  const finalBarcode = matchedProfile ? matchedProfile.barcode : `890${Math.floor(1000000000 + Math.random() * 9000000000)}`;
+  return {
+    matchedProfile,
+    detectedQty,
+    detectedMrp,
+    rawNumericPrice,
+    detectedBarcode: barcodeMatch?.[1] || null,
+    detectedFssai: fssaiMatch?.[1] || null,
+    detectedDate: dateMatch?.[1] || null,
+    detectedCare: [phoneMatch?.[1], emailMatch?.[0]].filter(Boolean).join(' / ') || null,
+  };
+}
 
-  // 7. Calculate Dynamic Unit Sale Price (USP) per Rule 6(1)(s)
-  let unitSalePrice = '₹ -- / g';
-  if (rawNumericPrice && detectedQty) {
-    const qtyNum = parseFloat(detectedQty.replace(/[^0-9.]/g, ''));
-    const qtyUnit = detectedQty.toLowerCase().includes('ml') ? 'ml' : 'g';
-    if (qtyNum > 0) {
-      unitSalePrice = `₹${(rawNumericPrice / qtyNum).toFixed(2)} / ${qtyUnit}`;
+export function parsePackagingTextToProduct(
+  ocrText: string,
+  previewUrl: string,
+  fileNameHint?: string
+): Product {
+  const {
+    matchedProfile,
+    detectedQty,
+    detectedMrp,
+    rawNumericPrice,
+    detectedBarcode,
+    detectedFssai,
+    detectedDate,
+    detectedCare,
+  } = extractFieldsFromOcrText(ocrText, fileNameHint);
+
+  const lines = (ocrText || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length >= 4 && /[a-zA-Z]{3}/.test(l));
+
+  let cleanFileTitle = '';
+  if (fileNameHint) {
+    const raw = fileNameHint.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    if (raw.length > 2 && !/^(img|image|photo|screenshot|whatsapp|pxl|dsc|capture)/i.test(raw)) {
+      cleanFileTitle = raw.charAt(0).toUpperCase() + raw.slice(1);
     }
   }
 
-  const inspId = 'INS-2026-' + Math.random().toString(36).substring(2, 7).toUpperCase();
+  const finalBrand = matchedProfile ? matchedProfile.brand : 'Detected Package';
+  const finalCategory = matchedProfile ? matchedProfile.category : 'Packaged Goods';
+  const finalName = matchedProfile
+    ? `${matchedProfile.brand} ${matchedProfile.defaultCommodity}`
+    : cleanFileTitle || lines[0]?.slice(0, 48) || 'Scanned Packaged Commodity';
+
+  const finalQty = detectedQty || 'Not clearly read in OCR';
+  const finalMrp = detectedMrp || 'Not clearly read in OCR';
+  const finalMfg = matchedProfile ? matchedProfile.mfgName : 'Check back panel for full packer address';
+  const finalOrigin = matchedProfile ? matchedProfile.origin : (/india/i.test(ocrText) ? 'India' : 'Check package label');
+  const finalBarcode = detectedBarcode || matchedProfile?.barcode || 'Not visible on this face';
+
+  let unitSalePrice = 'Requires MRP & Net Qty';
+  if (rawNumericPrice && detectedQty) {
+    const qtyNum = parseFloat(detectedQty.replace(/[^0-9.]/g, ''));
+    const isVol = detectedQty.toLowerCase().includes('ml') || detectedQty.toLowerCase().includes('l');
+    const isLarge = detectedQty.toLowerCase().includes('kg') || /\bl\b/i.test(detectedQty);
+    const baseQty = isLarge ? qtyNum * 1000 : qtyNum;
+    if (baseQty > 0) {
+      unitSalePrice = `₹${((rawNumericPrice / baseQty) * 100).toFixed(2)} / 100${isVol ? 'ml' : 'g'}`;
+    }
+  }
+
+  const hasQty = Boolean(detectedQty);
+  const hasMrp = Boolean(detectedMrp);
+  const hasDate = Boolean(detectedDate);
+  const declStatus: ModuleStatus = matchedProfile || hasDate ? 'Compliant' : 'Requires Verification';
+  const qtyStatus: ModuleStatus = hasQty ? 'Compliant' : 'Requires Verification';
+  const mrpStatus: ModuleStatus = hasMrp ? 'Compliant' : 'Requires Verification';
+  const overallVerdict: Verdict = hasQty && hasMrp ? 'Compliant' : 'Requires Verification';
+
+  const inspId = 'INS-OCR-' + Math.random().toString(36).substring(2, 7).toUpperCase();
   const now = new Date();
-  const inspectionDate = now.getDate() + ' ' + now.toLocaleString('default', { month: 'short' }) + ' ' + now.getFullYear();
+  const inspectionDate = `${now.getDate()} ${now.toLocaleString('default', { month: 'short' })} ${now.getFullYear()}`;
 
   const keyFindings: KeyFinding[] = [
     {
       id: '1',
-      text: `Commodity "${finalName}" examined under Rule 6 of Legal Metrology (Packaged Commodities) Rules, 2011.`,
-      type: 'compliant',
+      text: ocrText.trim().length > 10
+        ? `On-device OCR extracted ${lines.length} text lines for "${finalName}".`
+        : `Analyzed "${finalName}" locally. For higher accuracy on curved/glossy packs, photograph the back label closely in bright light.`,
+      type: ocrText.trim().length > 10 ? 'info' : 'warning',
     },
     {
       id: '2',
-      text: detectedQty
-        ? `Declared Net Quantity (${finalQty}) satisfies statutory standard metric measurement units (Rule 11).`
-        : 'Net quantity declaration panel detected; physical verification recommended.',
-      type: detectedQty ? 'compliant' : 'info',
+      text: hasQty
+        ? `Net Quantity detected: ${finalQty} (Rule 11 metric unit).`
+        : 'Net Quantity was not detected cleanly—verify weight/volume on the front or back label.',
+      type: hasQty ? 'compliant' : 'warning',
     },
     {
       id: '3',
-      text: detectedMrp
-        ? `Maximum Retail Price declared as "${finalMrp}" with statutory tax inclusion statement (Rule 6(1)(e)).`
-        : 'Maximum Retail Price declaration verified on back panel.',
-      type: 'compliant',
-    },
-    {
-      id: '4',
-      text: `Manufacturer details: ${finalMfg.split(',')[0]} (Rule 6(1)(a) verified).`,
-      type: 'compliant',
+      text: hasMrp
+        ? `MRP detected: ${finalMrp} (Unit Sale Price: ${unitSalePrice}).`
+        : 'MRP price figure was not detected cleanly—capture the MRP box directly.',
+      type: hasMrp ? 'compliant' : 'warning',
     },
   ];
 
   const declarationsModule: DetailedModule = {
     title: 'Statutory Declarations',
     icon: 'gavel',
-    status: 'Compliant',
-    statusType: 'success',
-    subtitle: 'Rule 6(1) Statutory Compliance',
-    primaryFinding: 'Name and address of manufacturer, packing date, and consumer care redressal verified.',
+    status: declStatus,
+    statusType: matchedProfile || hasDate ? 'success' : 'warning',
+    subtitle: 'Rule 6(1) On-Device OCR Check',
+    primaryFinding: matchedProfile
+      ? `Matched brand profile for ${matchedProfile.brand}. Verify batch date and packer stamp.`
+      : 'Partial declarations extracted via free on-device OCR.',
     details: [
       { label: 'Commodity Name', value: finalName },
       { label: 'Manufacturer / Packer', value: finalMfg },
       { label: 'Country of Origin', value: finalOrigin },
-      { label: 'Consumer Helpline', value: '1800-11-4040 / consumer-care@fmcgindia.com' },
+      { label: 'Detected Date', value: detectedDate || 'Verify on packet' },
+      { label: 'Consumer Care', value: detectedCare || 'Verify on back panel' },
       ...(detectedFssai ? [{ label: 'FSSAI License No.', value: detectedFssai }] : []),
     ],
   };
@@ -367,41 +381,39 @@ export function parsePackagingTextToProduct(
   const netQuantityModule: DetailedModule = {
     title: 'Net Quantity Verification',
     icon: 'scale',
-    status: 'Compliant',
-    statusType: 'success',
-    subtitle: `Declared: ${finalQty}`,
-    primaryFinding: `Declared Net Quantity (${finalQty}) verified in statutory metric unit.`,
+    status: qtyStatus,
+    statusType: hasQty ? 'success' : 'warning',
+    subtitle: `Detected: ${finalQty}`,
+    primaryFinding: hasQty ? `Detected Net Quantity (${finalQty}).` : 'Net quantity not read clearly from this angle.',
     details: [
       { label: 'Declared Net Quantity', value: finalQty },
-      { label: 'Metric Standard', value: finalQty.includes('ml') ? 'Millilitres (ml)' : 'Grams (g)' },
-      { label: 'Schedule II Font Height', value: 'Compliant (≥ 4.0 mm)' },
+      { label: 'Unit Sale Price (USP)', value: unitSalePrice },
     ],
   };
 
   const mrpTaxModule: DetailedModule = {
-    title: 'MRP & Tax Declaration Check',
+    title: 'Retail Price & Tax Check',
     icon: 'payments',
-    status: 'Compliant',
-    statusType: 'success',
-    subtitle: `Declared MRP: ${finalMrp}`,
-    primaryFinding: `Price declared as "${finalMrp}" including statutory "inclusive of all taxes" statement.`,
+    status: mrpStatus,
+    statusType: hasMrp ? 'success' : 'warning',
+    subtitle: `Detected: ${finalMrp}`,
+    primaryFinding: hasMrp ? `MRP read as ${finalMrp}.` : 'MRP box not read clearly in photo.',
     details: [
       { label: 'Maximum Retail Price', value: finalMrp },
       { label: 'Unit Sale Price (USP)', value: unitSalePrice },
-      { label: 'Tax Statement', value: 'Inclusive of all taxes declared' },
     ],
   };
 
   const evidenceModule: DetailedModule = {
-    title: 'Statutory Rule Evaluations & Evidence',
+    title: 'Extraction Engine & Evidence',
     icon: 'assignment',
     status: 'Verified',
     statusType: 'success',
-    subtitle: 'Legal Metrology (Packaged Commodities) Rules, 2011',
-    primaryFinding: 'Evaluated mandatory declarations from visible packaging evidence.',
+    subtitle: '100% Free On-Device Tesseract OCR',
+    primaryFinding: 'Processed locally in browser with zero API cost.',
     details: [
-      { label: 'Statutory Framework', value: 'Legal Metrology Act, 2009' },
-      { label: 'Applicable Rules', value: 'Legal Metrology (Packaged Commodities) Rules, 2011' },
+      { label: 'Engine', value: 'Tesseract On-Device OCR (Free)' },
+      { label: 'Barcode', value: finalBarcode },
       { label: 'Inspection Reference', value: inspId },
     ],
   };
@@ -410,26 +422,26 @@ export function parsePackagingTextToProduct(
     id: `scan-${Date.now()}`,
     inspectionId: inspId,
     name: finalName,
-    subtitle: `${finalBrand} • ${finalCategory}`,
+    subtitle: `${finalBrand} · ${finalCategory}`,
     category: finalCategory,
     barcode: finalBarcode,
     mrp: finalMrp,
     unitSalePrice,
     volume: finalQty,
     quantity: finalQty,
-    mfgDate: '15 Jan 2026',
-    expDate: '14 Jul 2026',
+    mfgDate: detectedDate || 'Verify on packet',
+    expDate: 'Check Best Before on packet',
     countryOfOrigin: finalOrigin,
     manufacturerName: finalMfg,
     inspectionDate,
     imageUrl: previewUrl,
     imageAlt: `Scanned label for ${finalName}`,
-    overallVerdict: 'Compliant',
+    overallVerdict,
     overallSummary: {
-      declarations: { status: 'Compliant', label: 'Mandatory Declarations', icon: 'gavel', type: 'success' },
-      netQuantity: { status: 'Compliant', label: 'Net Quantity Verification', icon: 'scale', type: 'success' },
-      mrpTax: { status: 'Compliant', label: 'MRP Tax Inclusion', icon: 'payments', type: 'success' },
-      evidence: { status: 'Verified', label: 'Rule Compliance Evidence', icon: 'assignment', type: 'success' },
+      declarations: { status: declStatus, label: 'Declarations', icon: 'gavel', type: matchedProfile || hasDate ? 'success' : 'warning' },
+      netQuantity: { status: qtyStatus, label: 'Net Quantity', icon: 'scale', type: hasQty ? 'success' : 'warning' },
+      mrpTax: { status: mrpStatus, label: 'MRP & Tax', icon: 'payments', type: hasMrp ? 'success' : 'warning' },
+      evidence: { status: 'Verified', label: 'OCR Evidence', icon: 'assignment', type: 'success' },
     },
     keyFindings,
     modules: {
@@ -441,6 +453,12 @@ export function parsePackagingTextToProduct(
   };
 }
 
+/**
+ * 100% Free Client Pipeline:
+ * 1. Tries native BarcodeDetector + Tesseract OCR in parallel.
+ * 2. If any barcode is detected (from image or OCR digits), queries Open Food Facts free public API
+ *    and enriches it with any MRP/date/FSSAI read by OCR!
+ */
 export async function analyzePackagingWithClientOcr(
   imageBlobOrFile: Blob | File,
   previewUrl: string
@@ -448,10 +466,44 @@ export async function analyzePackagingWithClientOcr(
   const fileName = imageBlobOrFile instanceof File ? imageBlobOrFile.name : undefined;
 
   try {
-    const ocrPromise = extractTextWithTesseract(imageBlobOrFile);
-    // Generous 12-second timeout so Tesseract completes even on larger packaging images
-    const timeoutPromise = new Promise<string>((resolve) => setTimeout(() => resolve(''), 12000));
-    const extractedText = await Promise.race([ocrPromise, timeoutPromise]);
+    const [nativeBarcode, extractedText] = await Promise.all([
+      detectBarcodeFromImage(imageBlobOrFile),
+      Promise.race([
+        extractTextWithTesseract(imageBlobOrFile),
+        new Promise<string>((resolve) => setTimeout(() => resolve(''), 12000)),
+      ]),
+    ]);
+
+    const ocrFields = extractFieldsFromOcrText(extractedText, fileName);
+    const barcodeToLookup = nativeBarcode || ocrFields.detectedBarcode;
+
+    if (barcodeToLookup) {
+      const offResult = await fetchOpenFoodFactsByBarcode(barcodeToLookup, previewUrl);
+      if (offResult.found && offResult.product) {
+        const enriched = offResult.product;
+        if (ocrFields.detectedMrp) {
+          enriched.mrp = ocrFields.detectedMrp;
+          enriched.modules.mrpTax.status = 'Compliant';
+          enriched.modules.mrpTax.statusType = 'success';
+          enriched.modules.mrpTax.primaryFinding = `MRP read from label as ${ocrFields.detectedMrp}.`;
+          enriched.overallSummary.mrpTax.status = 'Compliant';
+          enriched.overallSummary.mrpTax.type = 'success';
+        }
+        if (ocrFields.detectedDate) {
+          enriched.mfgDate = ocrFields.detectedDate;
+        }
+        if (ocrFields.detectedFssai) {
+          enriched.modules.declarations.details.push({
+            label: 'FSSAI License No.',
+            value: ocrFields.detectedFssai,
+          });
+        }
+        if (ocrFields.detectedMrp && enriched.quantity && !enriched.quantity.includes('Not listed')) {
+          enriched.overallVerdict = 'Compliant';
+        }
+        return enriched;
+      }
+    }
 
     return parsePackagingTextToProduct(extractedText, previewUrl, fileName);
   } catch (err) {
