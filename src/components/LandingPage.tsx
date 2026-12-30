@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { triggerSelectionHaptic } from '../services/haptics';
 import { MOCK_PRODUCTS } from '../data/mockProducts';
 import { Product } from '../types';
-import { FairPriceCalculator } from './FairPriceCalculator';
 
 interface LandingPageProps {
   onLaunchApp: (role?: 'inspector' | 'consumer') => void;
@@ -19,13 +17,30 @@ const SAMPLE_SECTORS = [
   { productId: 'personal-care-household', label: 'Hygiene', image: '/images/personal_care_household.jpg' },
 ];
 
+const HOW_IT_WORKS_STEPS = [
+  {
+    num: '01',
+    title: 'Capture photo or barcode',
+    desc: 'Upload a packet photo or enter the printed barcode number in seconds.',
+  },
+  {
+    num: '02',
+    title: 'Verify Rule 6 declarations',
+    desc: 'Checks MRP, net weight, manufacturing date, and unit price per 100g/ml.',
+  },
+  {
+    num: '03',
+    title: 'Save report or act',
+    desc: 'Store scans offline, compare pack value, or copy an NCH 1915 complaint draft.',
+  },
+];
+
 export const LandingPage: React.FC<LandingPageProps> = ({
   onLaunchApp,
   onOpenLogin,
   onQuickScanProduct,
 }) => {
   const { isAuthenticated } = useAuth();
-  const { resolvedTheme, toggleTheme } = useTheme();
 
   const findProductById = (id: string): Product =>
     MOCK_PRODUCTS.find((p) => p.id === id) || MOCK_PRODUCTS[0];
@@ -65,7 +80,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       className="w-full min-h-screen antialiased flex flex-col"
       style={{ backgroundColor: 'var(--background)', color: 'var(--text)' }}
     >
-      {/* 1. CLEAN SINGLE-LINE HEADER */}
+      {/* 1. CLEAN HEADER */}
       <header
         className="sticky top-0 z-50 backdrop-blur-md border-b"
         style={{
@@ -103,31 +118,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </span>
           </a>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 sm:gap-2.5">
             <a
-              href="#price-checker"
-              className="hidden md:inline-flex px-3 py-2 text-xs font-semibold rounded-lg whitespace-nowrap"
+              href="#how-it-works"
+              className="hidden sm:inline-flex px-3 py-2 text-xs font-semibold rounded-lg whitespace-nowrap"
               style={{ color: 'var(--text-muted)' }}
             >
-              Price Checker
+              How it works
             </a>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer shrink-0"
-              style={{
-                backgroundColor: 'var(--surface)',
-                borderColor: 'var(--border)',
-                color: 'var(--text)',
-              }}
-              title={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} mode (Alt + T)`}
-              aria-label="Toggle Light or Dark mode"
-            >
-              <span className="material-symbols-outlined text-[18px]">
-                {resolvedTheme === 'dark' ? 'light_mode' : 'dark_mode'}
-              </span>
-            </button>
 
             {isAuthenticated ? (
               <button
@@ -141,7 +139,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <>
                 <button
                   onClick={() => onOpenLogin('consumer')}
-                  className="px-3 sm:px-3.5 py-2 text-xs font-bold rounded-xl border cursor-pointer whitespace-nowrap"
+                  className="px-3.5 py-2 text-xs font-bold rounded-xl border cursor-pointer whitespace-nowrap"
                   style={{
                     backgroundColor: 'var(--surface)',
                     borderColor: 'var(--border)',
@@ -152,7 +150,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </button>
                 <button
                   onClick={() => handleActionClick('inspector')}
-                  className="px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold cursor-pointer truva-tactile-btn whitespace-nowrap"
+                  className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer truva-tactile-btn whitespace-nowrap"
                   style={{ backgroundColor: 'var(--primary)', color: 'var(--on-primary)' }}
                 >
                   Inspector
@@ -183,8 +181,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </h1>
 
               <p className="text-base sm:text-lg leading-relaxed max-w-xl" style={{ color: 'var(--text-muted)' }}>
-                Scan any packaged food, drink, or household product to verify printed MRP,
-                net weight, expiry dates, and unit price—or catch hidden shrinkflation in seconds.
+                Scan any packaged food, beverage, or household item to verify printed MRP,
+                net weight, expiry dates, and statutory label details in seconds.
               </p>
 
               <div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
@@ -198,7 +196,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </button>
 
                 <a
-                  href="#price-checker"
+                  href="#how-it-works"
                   className="px-5 py-3.5 rounded-xl text-sm font-bold border text-center flex items-center justify-center gap-2"
                   style={{
                     backgroundColor: 'var(--secondary)',
@@ -206,8 +204,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     color: 'var(--text)',
                   }}
                 >
-                  <span className="material-symbols-outlined text-[18px]">calculate</span>
-                  <span>Compare Pack Value</span>
+                  <span>How it works</span>
+                  <span aria-hidden="true">↓</span>
                 </a>
               </div>
 
@@ -219,13 +217,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <strong className="font-display text-lg sm:text-xl block" style={{ color: 'var(--text)' }}>
                     8 Rules
                   </strong>
-                  Rule 6(1) label checks
+                  Rule 6(1) checks
                 </div>
                 <div>
                   <strong className="font-display text-lg sm:text-xl block" style={{ color: 'var(--text)' }}>
                     Offline
                   </strong>
-                  Works in local markets
+                  Local scan cache
                 </div>
                 <div>
                   <strong className="font-display text-lg sm:text-xl block" style={{ color: 'var(--text)' }}>
@@ -236,7 +234,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </div>
 
-            {/* Right: Clean Interactive Sample Audit Card */}
+            {/* Right: Clean Interactive Sample Label Check Card */}
             <div className="lg:col-span-5">
               <div
                 className="rounded-2xl border-2 p-5"
@@ -327,31 +325,56 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
-        {/* 3. REAL-LIFE PRICE & SHRINKFLATION CHECKER */}
+        {/* 3. CLEAN 3-STEP HOW IT WORKS */}
         <section
-          id="price-checker"
-          className="py-12 px-4 sm:px-6 border-t bg-metrology-grid"
+          id="how-it-works"
+          className="py-12 sm:py-14 px-4 sm:px-6 border-t"
           style={{ backgroundColor: 'var(--surface-muted)', borderColor: 'var(--border)' }}
         >
-          <div className="max-w-[1040px] mx-auto">
-            <FairPriceCalculator />
+          <div className="max-w-[1200px] mx-auto">
+            <div className="mb-8">
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--primary)' }}>
+                How It Works
+              </span>
+              <h2 className="font-display font-bold text-2xl sm:text-3xl mt-1">
+                Three simple steps to verify any packet
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {HOW_IT_WORKS_STEPS.map((step) => (
+                <div
+                  key={step.num}
+                  className="p-5 sm:p-6 rounded-2xl border flex flex-col gap-2"
+                  style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+                >
+                  <span className="font-display text-2xl font-bold" style={{ color: 'var(--primary)' }}>
+                    {step.num}
+                  </span>
+                  <h3 className="font-bold text-base">{step.title}</h3>
+                  <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                    {step.desc}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
       </main>
 
       {/* CLEAN FOOTER */}
       <footer
-        className="py-8 border-t px-4 sm:px-6 text-xs"
+        className="py-7 border-t px-4 sm:px-6 text-xs"
         style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--text-muted)' }}
       >
-        <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="max-w-[1200px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="font-display font-bold text-sm" style={{ color: 'var(--text)' }}>
               TRUVA
             </span>
             <span>· Legal Metrology &amp; Fair Price Checker</span>
           </div>
-          <span>Press Alt + T for Light / Dark theme</span>
+          <span>Legal Metrology Act, 2009</span>
         </div>
       </footer>
     </div>

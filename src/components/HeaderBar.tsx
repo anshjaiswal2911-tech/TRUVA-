@@ -2,7 +2,6 @@ import React from 'react';
 import { ActiveTab } from '../types';
 import { triggerTabHaptic } from '../services/haptics';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 
 interface HeaderBarProps {
   title?: string;
@@ -26,7 +25,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onSignOut,
 }) => {
   const { profile, isInspector, isAuthenticated, canSwitchRole, signOut, switchRoleDemo } = useAuth();
-  const { resolvedTheme, toggleTheme } = useTheme();
 
   const handleNavTab = (tab: ActiveTab) => {
     if (tab !== activeTab) {
@@ -152,21 +150,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               <span className="material-symbols-outlined text-[12px] opacity-60">swap_horiz</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={() => {
-              triggerTabHaptic();
-              toggleTheme();
-            }}
-            className="w-8 h-8 flex items-center justify-center text-[#525e56] hover:text-[#191c1a] hover:bg-[#f2f5f1] rounded-lg transition-colors cursor-pointer border border-[#e5e9e4] shrink-0"
-            title={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} mode (Alt + T)`}
-            aria-label="Toggle color theme"
-          >
-            <span className="material-symbols-outlined text-[17px]">
-              {resolvedTheme === 'dark' ? 'light_mode' : 'dark_mode'}
-            </span>
-          </button>
 
           {!isMobileMode && (
             <button
