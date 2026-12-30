@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, Suspense, lazy } from 'react';
 import { Product, ActiveTab } from './types';
 import { MOCK_PRODUCTS, MOCK_NOTIFICATIONS } from './data/mockProducts';
 import { getCachedProducts, saveScannedProduct } from './services/scanCache';
@@ -7,18 +7,31 @@ import { HeaderBar } from './components/HeaderBar';
 import { BottomNavBar } from './components/BottomNavBar';
 import { HomeView } from './components/HomeView';
 import { NewInspectionView } from './components/NewInspectionView';
-import { ProcessingScreen } from './components/ProcessingScreen';
 import { InspectionResultView } from './components/InspectionResultView';
-import { FullProductReportView } from './components/FullProductReportView';
-import { EvidenceCheckDetailView } from './components/EvidenceCheckDetailView';
-import { ProductCompareView } from './components/ProductCompareView';
 import { ScanHistoryView } from './components/ScanHistoryView';
 import { NotificationsView } from './components/NotificationsView';
 import { SettingsView } from './components/SettingsView';
-import { SystemStatesView } from './components/SystemStatesView';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { LandingPage } from './components/LandingPage';
 import { AuthGateModal } from './components/AuthGateModal';
+import { PrecisionCursor } from './components/PrecisionCursor';
+
+const ProcessingScreen = lazy(() =>
+  import('./components/ProcessingScreen').then((m) => ({ default: m.ProcessingScreen }))
+);
+const FullProductReportView = lazy(() =>
+  import('./components/FullProductReportView').then((m) => ({ default: m.FullProductReportView }))
+);
+const EvidenceCheckDetailView = lazy(() =>
+  import('./components/EvidenceCheckDetailView').then((m) => ({ default: m.EvidenceCheckDetailView }))
+);
+const ProductCompareView = lazy(() =>
+  import('./components/ProductCompareView').then((m) => ({ default: m.ProductCompareView }))
+);
+const SystemStatesView = lazy(() =>
+  import('./components/SystemStatesView').then((m) => ({ default: m.SystemStatesView }))
+);
 
 type ViewMode = 'main' | 'processing' | 'result' | 'full_report' | 'evidence_detail';
 
@@ -150,7 +163,10 @@ function TruvaApp() {
 
   // Handle quick access tiles filter on Home
   const handleQuickAccessFilter = (categoryKey: string) => {
-    if (categoryKey === 'requires_verification') {
+    if (categoryKey === 'compare') {
+      setActiveTab('compare');
+      setViewMode('main');
+    } else if (categoryKey === 'requires_verification') {
       const match = allProducts.find((p) => p.overallVerdict === 'Requires Verification') || allProducts[0];
       if (match) {
         setSelectedProduct(match);
@@ -316,8 +332,9 @@ function TruvaApp() {
           }}
           onQuickScanProduct={(p) => {
             setSelectedProduct(p);
-            setAuthModalRole('inspector');
-            setShowAuthModal(true);
+            switchRoleDemo('consumer');
+            setActiveTab('scan');
+            setViewMode('main');
           }}
         />
         {showAuthModal && (
@@ -359,6 +376,13 @@ function TruvaApp() {
 
       {/* Main Content Area */}
       <main className={`flex-1 flex flex-col ${isMobileMode ? 'pb-24' : 'pb-24 sm:pb-8'}`}>
+        <Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center p-12 text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
+              Loading module...
+            </div>
+          }
+        >
         {/* Processing Pipeline Screen */}
         {viewMode === 'processing' && (
           <ProcessingScreen
@@ -555,6 +579,7 @@ function TruvaApp() {
             )}
           </>
         )}
+        </Suspense>
       </main>
 
       {/* Mobile Bottom Navigation Bar */}
@@ -637,8 +662,11 @@ function TruvaApp() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <TruvaApp />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <PrecisionCursor />
+        <TruvaApp />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

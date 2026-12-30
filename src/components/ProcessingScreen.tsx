@@ -4,6 +4,7 @@ import { triggerScanSuccessHaptic } from '../services/haptics';
 import { inspectProductImage } from '../services/apiService';
 import { analyzePackagingWithClientOcr } from '../services/clientOcrService';
 import { hasGeminiApiKey, analyzePackagingWithGeminiVision } from '../services/geminiVisionService';
+import { hasGrokApiKey, analyzePackagingWithGrokVision } from '../services/grokVisionService';
 
 interface ProcessingScreenProps {
   product: Product;
@@ -490,10 +491,18 @@ export const ProcessingScreen: React.FC<ProcessingScreenProps> = ({
         let finalProduct: Product | null = null;
 
         if (fileBlob) {
-          // Priority 1: Gemini Multimodal Vision AI (fastest ~1.5s, 100% accurate on live real packaging)
-          if (hasGeminiApiKey()) {
+          // Priority 1: xAI Grok Multimodal Vision (real pixel-level packaging extraction)
+          if (hasGrokApiKey()) {
             try {
-              console.log('[Inspection] Analyzing packaging with Gemini Multimodal Vision...');
+              finalProduct = await analyzePackagingWithGrokVision(fileBlob, customImage);
+            } catch (grokErr: any) {
+              console.warn('[Inspection] Grok Vision note, falling back:', grokErr?.message || grokErr);
+            }
+          }
+
+          // Priority 2: Gemini Multimodal Vision AI (if configured)
+          if (!finalProduct && hasGeminiApiKey()) {
+            try {
               finalProduct = await analyzePackagingWithGeminiVision(fileBlob, customImage);
             } catch (geminiErr) {
               console.warn('[Inspection] Gemini Vision note, trying backend pipeline:', geminiErr);
@@ -583,7 +592,7 @@ export const ProcessingScreen: React.FC<ProcessingScreenProps> = ({
         <div className="w-full flex flex-col items-center mb-5">
           <div className="relative w-40 h-40 rounded-2xl border-2 border-[#95d4b3]/80 bg-white shadow-md overflow-hidden flex items-center justify-center p-2">
             <img
-              src={customImage || product.imageUrl || 'https://images.unsplash.com/photo-1566478989037-eec170784d0b?auto=format&fit=crop&w=600&q=80'}
+              src={customImage || product.imageUrl || '/images/fmcg_packaged_goods.jpg'}
               alt={product.name}
               className="object-contain w-full h-full rounded-xl"
             />

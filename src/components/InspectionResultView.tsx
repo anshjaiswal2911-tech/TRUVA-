@@ -206,11 +206,11 @@ export const InspectionResultView: React.FC<InspectionResultViewProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               onClick={() => setIsInnovationOpen(true)}
-              className="p-1.5 rounded-lg bg-gradient-to-r from-[#0f5238] to-[#1a6b4b] text-white text-[11px] font-bold flex items-center gap-1 shadow-xs cursor-pointer"
-              title="Innovation Suite"
+              className="px-2.5 py-1.5 rounded-lg bg-[#0f5238] text-white text-[11px] font-bold flex items-center gap-1 shadow-xs cursor-pointer"
+              title="Compliance Tools"
             >
-              <span className="material-symbols-outlined text-[15px] text-[#86efac]">auto_awesome</span>
-              <span className="text-[10px]">AI Suite</span>
+              <span className="material-symbols-outlined text-[14px]">tune</span>
+              <span className="text-[10px]">Tools</span>
             </button>
             {isInspector && (
               <button
@@ -242,10 +242,10 @@ export const InspectionResultView: React.FC<InspectionResultViewProps> = ({
           <div className="flex items-center gap-2.5 flex-wrap">
             <button
               onClick={() => setIsInnovationOpen(true)}
-              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#0f5238] to-[#1a6b4b] hover:from-[#136344] hover:to-[#22805a] text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs active:scale-95 cursor-pointer ring-1 ring-[#86efac]/30"
+              className="px-3.5 py-1.5 rounded-xl bg-[#0f5238] hover:bg-[#184835] text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[16px] text-[#86efac]">auto_awesome</span>
-              <span>AI Innovation Suite (SIH)</span>
+              <span className="material-symbols-outlined text-[16px]">tune</span>
+              <span>Compliance Tools</span>
             </button>
             <button
               onClick={() => window.print()}
@@ -534,30 +534,27 @@ export const InspectionResultView: React.FC<InspectionResultViewProps> = ({
                 </div>
               </section>
 
-              {/* SIH Innovation Capabilities Banner */}
-              <section className="bg-gradient-to-br from-[#f0fdf4] via-white to-[#ecfdf5] border-2 border-[#86efac]/80 rounded-3xl p-5 sm:p-7 shadow-xs space-y-4">
+              {/* Compliance Tools Banner */}
+              <section className="bg-[#f0fdf4] border border-[#95d4b3] rounded-2xl p-5 space-y-4">
                 <div className="flex items-center justify-between flex-wrap gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-2xl bg-[#0f5238] text-white flex items-center justify-center shadow-xs">
-                      <span className="material-symbols-outlined text-[22px] text-[#86efac]">auto_awesome</span>
+                    <div className="w-10 h-10 rounded-xl bg-[#0f5238] text-white flex items-center justify-center">
+                      <span className="material-symbols-outlined text-[20px]">tune</span>
                     </div>
                     <div>
-                      <h4 className="text-sm font-black text-[#0f5238] flex items-center gap-2">
-                        <span>Advanced Legal Metrology Innovation Suite</span>
-                        <span className="bg-[#0f5238] text-white text-[9px] font-bold px-2 py-0.5 rounded-full uppercase">
-                          SIH 2026
-                        </span>
+                      <h4 className="text-sm font-bold text-[#0f5238]">
+                        Additional Compliance &amp; Shrinkflation Tools
                       </h4>
                       <p className="text-xs text-[#404943]">
-                        Shrinkflation Tracker • Rule 9 Font Geometry • Section 39 Notice Generator • Court Crypto Trail
+                        Shrinkflation history · Rule 9 font check · Section 39 notice generator
                       </p>
                     </div>
                   </div>
                   <button
                     onClick={() => setIsInnovationOpen(true)}
-                    className="px-4 py-2 bg-[#0f5238] hover:bg-[#1a6b4b] text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2 bg-[#0f5238] hover:bg-[#184835] text-white text-xs font-bold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                   >
-                    <span>Launch Innovations</span>
+                    <span>Open Tools</span>
                     <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
                   </button>
                 </div>

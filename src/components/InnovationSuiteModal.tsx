@@ -111,17 +111,14 @@ Cryptographic Evidence SHA-256 Digest: ${sha256Hash}
       <div className="bg-white rounded-3xl shadow-2xl border border-[#bfc9c1]/60 w-full max-w-4xl overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Header Bar */}
-        <div className="bg-gradient-to-r from-[#0f5238] via-[#1a6b4b] to-[#0c402b] text-white p-5 sm:p-6 flex items-center justify-between shrink-0">
+        <div className="bg-[#0f5238] text-white p-5 sm:p-6 flex items-center justify-between shrink-0">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
-              <span className="material-symbols-outlined text-[24px] text-[#86efac]">auto_awesome</span>
-              <h2 className="text-lg sm:text-xl font-black tracking-tight">TRUVA Advanced Innovation Suite</h2>
-              <span className="bg-[#86efac]/20 text-[#86efac] text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider border border-[#86efac]/30">
-                SIH Special
-              </span>
+              <span className="material-symbols-outlined text-[22px] text-[#86efac]">tune</span>
+              <h2 className="text-lg sm:text-xl font-bold tracking-tight">Compliance &amp; Audit Tools</h2>
             </div>
             <p className="text-xs text-white/80">
-              Next-generation Legal Metrology enforcement & consumer protection capabilities
+              Shrinkflation checks, font height calculation, and notice drafting
             </p>
           </div>
           <button
@@ -510,13 +507,13 @@ Cryptographic Evidence SHA-256 Digest: ${sha256Hash}
         <div className="border-t border-[#e2e8e0] p-4 sm:p-5 bg-[#f8faf6] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 text-xs text-[#525e56]">
             <span className="material-symbols-outlined text-[18px] text-[#0f5238]">verified</span>
-            <span>SIH Ready • Legal Metrology Act, 2009 Standards</span>
+            <span>Legal Metrology Act, 2009 Standards</span>
           </div>
           <button
             onClick={onClose}
             className="px-5 py-2.5 bg-[#0f5238] hover:bg-[#1a6b4b] text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
           >
-            Close Suite
+            Close
           </button>
         </div>
 

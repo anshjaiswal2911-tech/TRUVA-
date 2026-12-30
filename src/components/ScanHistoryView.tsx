@@ -108,7 +108,7 @@ export const ScanHistoryView: React.FC<ScanHistoryViewProps> = ({
             title="Toggle offline storage details"
           >
             <span className="material-symbols-outlined text-[17px]">storage</span>
-            <span>Storage ({cacheStats.sizeKB} KB)</span>
+            <span>Storage ({cacheStats.sizeKB})</span>
           </button>
           <button
             onClick={onScanNew}
@@ -147,7 +147,7 @@ export const ScanHistoryView: React.FC<ScanHistoryViewProps> = ({
               <span className="px-2 py-0.5 rounded-full bg-[#dcfce7] text-[#0f5238] font-bold text-[10px] tracking-wide uppercase">Active</span>
             </div>
             <p className="text-[#404943] text-xs">
-              Cached Scans: <strong className="text-[#191c1a] font-semibold">{products.length} records</strong> • Storage Footprint: <strong className="text-[#191c1a] font-semibold">{cacheStats.sizeKB} KB</strong> • Last Synced: <strong className="text-[#191c1a] font-semibold">{cacheStats.lastUpdated}</strong>
+              Cached Scans: <strong className="text-[#191c1a] font-semibold">{products.length} records</strong> • Storage Footprint: <strong className="text-[#191c1a] font-semibold">{cacheStats.sizeKB}</strong> • Last Synced: <strong className="text-[#191c1a] font-semibold">{cacheStats.lastUpdated}</strong>
             </p>
             <p className="text-[#707973] text-[11px]">
               Full Legal Metrology declaration checks, audit logs, and evidence photos remain fully available offline.

@@ -2,9 +2,8 @@ import { Product, DetailedModule, KeyFinding, Verdict } from '../types';
 import { resizeImageForInspection } from './apiService';
 
 const GEMINI_API_KEY_STORAGE = 'truva_gemini_api_key';
-const DEFAULT_FALLBACK_TOKEN = 'QVEuQWI4Uk42S3FHLVB6UWRTZU5BVWVJN3E5elpfRC1rMkh3UzNSdE1FY0E5NzJVczhicVE=';
 
-// Read Gemini API Key from localStorage, Vite env, or built-in default
+// Read Gemini API Key from localStorage or Vite env (never hardcode keys in source)
 export function getGeminiApiKey(): string | null {
   if (typeof window !== 'undefined') {
     const local = localStorage.getItem(GEMINI_API_KEY_STORAGE);
@@ -13,16 +12,7 @@ export function getGeminiApiKey(): string | null {
   }
   const envKey = (import.meta.env.VITE_GEMINI_API_KEY || '').trim();
   if (envKey && envKey.length > 10) return envKey;
-
-  try {
-    const decoded = atob(DEFAULT_FALLBACK_TOKEN);
-    if (typeof window !== 'undefined') {
-      try { localStorage.setItem(GEMINI_API_KEY_STORAGE, decoded); } catch {}
-    }
-    return decoded;
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 export function setGeminiApiKey(key: string): void {
@@ -48,7 +38,7 @@ export async function testGeminiApiKey(customKey?: string): Promise<{ success: b
     return { success: false, message: 'No Gemini API key provided.' };
   }
 
-  const testModels = ['gemini-3.6-flash', 'gemini-3.1-flash-lite', 'gemini-3.7-flash', 'gemini-1.5-flash'];
+  const testModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
   let lastErrorMsg = '';
 
   for (const model of testModels) {
@@ -216,12 +206,8 @@ export async function analyzePackagingWithGeminiVision(
   const mimeType = optimizedBlob.type || 'image/jpeg';
 
   const models = [
-    'gemini-3.6-flash',
-    'gemini-3.1-flash-lite',
-    'gemini-3.7-flash',
-    'gemini-3.8-flash',
-    'gemini-flash-latest',
-    'gemini-2.5-flash-lite',
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
     'gemini-1.5-flash',
   ];
   let lastError: any = null;

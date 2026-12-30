@@ -213,10 +213,9 @@ export const NewInspectionView: React.FC<NewInspectionViewProps> = ({
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#dcfce7] border border-[#95d4b3] text-[#0f5238] text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shrink-0 shadow-xs">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#0f5238] animate-pulse"></span>
-            Legal Metrology Rule 6 Ingestion
-          </div>
+          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#0f5238] shrink-0">
+            Rule 6(1) Label Scanner
+          </span>
         </div>
 
         {/* Responsive Workspace Body */}

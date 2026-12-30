@@ -10,6 +10,8 @@ import {
 } from '../services/haptics';
 import { Product } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { hasGrokApiKey, setGrokApiKey, testGrokApiKey } from '../services/grokVisionService';
 
 interface SettingsViewProps {
   onSignOut: () => void;
@@ -18,11 +20,14 @@ interface SettingsViewProps {
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, onRefreshProducts }) => {
-  const { user, profile, isInspector, isConsumer, signOut, switchRoleDemo } = useAuth();
+  const { user, profile, isInspector, canSwitchRole, signOut, switchRoleDemo } = useAuth();
+  const { preference: appearanceMode, setPreference: setAppearanceMode } = useTheme();
   const effectiveUserId = userId || user?.id || profile?.id || profile?.email || 'guest';
   const [activeModal, setActiveModal] = useState<string | null>(null);
-  const [appearanceMode, setAppearanceMode] = useState<'system' | 'light' | 'dark'>('system');
   const [notifsEnabled, setNotifsEnabled] = useState(true);
+  const [grokInputKey, setGrokInputKey] = useState('');
+  const [grokTestStatus, setGrokTestStatus] = useState<{ success: boolean; message: string } | null>(null);
+  const [isTestingGrok, setIsTestingGrok] = useState(false);
   const [hapticsEnabled, setHapticsState] = useState(() => isHapticsEnabled());
   const [vibrationSupported] = useState(() => isVibrationSupported());
   const [cacheStats, setCacheStats] = useState(() => getCacheStats(effectiveUserId));
@@ -133,39 +138,41 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
             </div>
           </section>
 
-          {/* Fast Role Switcher for Testing / Demonstration */}
-          <div className="w-full bg-white border border-[#bfc9c1]/80 rounded-2xl p-4 shadow-2xs flex flex-col gap-2.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#707973]">
-              Active Access Role
-            </span>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#191c1a]">
-                {isInspector ? 'Legal Metrology Inspector' : 'Citizen Consumer'}
+          {/* Role Switcher — Only visible to authorized Inspectors */}
+          {canSwitchRole && (
+            <div className="w-full bg-white border border-[#bfc9c1]/80 rounded-2xl p-4 shadow-2xs flex flex-col gap-2.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#707973]">
+                Active Workspace View
               </span>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                isInspector
-                  ? 'bg-[#f0fdf4] text-[#0f5238] border-[#bbf7d0]'
-                  : 'bg-[#eff6ff] text-[#1d4ed8] border-[#bfdbfe]'
-              }`}>
-                Active
-              </span>
-            </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#191c1a]">
+                  {isInspector ? 'Legal Metrology Inspector' : 'Citizen Preview'}
+                </span>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                  isInspector
+                    ? 'bg-[#f0fdf4] text-[#0f5238] border-[#bbf7d0]'
+                    : 'bg-[#eff6ff] text-[#1d4ed8] border-[#bfdbfe]'
+                }`}>
+                  Active
+                </span>
+              </div>
 
-            <button
-              onClick={() => {
-                triggerSelectionHaptic();
-                switchRoleDemo(isInspector ? 'consumer' : 'inspector');
-              }}
-              className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer active:scale-95 ${
-                isInspector
-                  ? 'bg-[#eff6ff] hover:bg-[#dbeafe] text-[#1d4ed8] border border-[#bfdbfe]'
-                  : 'bg-[#f0fdf4] hover:bg-[#dcfce7] text-[#0f5238] border border-[#bbf7d0]'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">swap_horiz</span>
-              <span>{isInspector ? 'Switch to Citizen Consumer Mode' : 'Switch to Legal Metrology Inspector'}</span>
-            </button>
-          </div>
+              <button
+                onClick={() => {
+                  triggerSelectionHaptic();
+                  switchRoleDemo(isInspector ? 'consumer' : 'inspector');
+                }}
+                className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer active:scale-95 ${
+                  isInspector
+                    ? 'bg-[#eff6ff] hover:bg-[#dbeafe] text-[#1d4ed8] border border-[#bfdbfe]'
+                    : 'bg-[#f0fdf4] hover:bg-[#dcfce7] text-[#0f5238] border border-[#bbf7d0]'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">swap_horiz</span>
+                <span>{isInspector ? 'Preview Citizen View' : 'Return to Inspector Desk'}</span>
+              </button>
+            </div>
+          )}
 
           {/* Sign Out Button (Visible on both Mobile and Desktop) */}
           <button
@@ -184,6 +191,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
         <div className="w-full lg:col-span-7 flex flex-col gap-6">
           {/* Settings List Grouped */}
           <section className="bg-white border border-[#bfc9c1]/80 rounded-2xl divide-y divide-[#bfc9c1]/40 overflow-hidden shadow-[0px_2px_8px_rgba(0,0,0,0.02)]">
+            {/* Vision AI Engine (Grok) */}
+            <button
+              onClick={() => {
+                setGrokTestStatus(null);
+                setActiveModal('vision');
+              }}
+              className="w-full flex items-center justify-between p-4 md:p-5 hover:bg-[#f2f4f0]/80 transition-colors group cursor-pointer text-left"
+            >
+              <div className="flex items-center gap-4 text-[#191c1a]">
+                <div className="w-10 h-10 rounded-xl bg-[#dcfce7] border border-[#95d4b3] flex items-center justify-center text-[#0f5238] group-hover:bg-[#0f5238] group-hover:text-white transition-colors">
+                  <span className="material-symbols-outlined text-[20px]">document_scanner</span>
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-sm md:text-base font-bold text-[#191c1a]">Label Vision Engine (Grok)</span>
+                  <span className="text-xs text-[#707973]">
+                    {hasGrokApiKey() ? 'Grok API key connected · On-device OCR fallback ready' : 'Configure xAI Grok API key for live package reading'}
+                  </span>
+                </div>
+              </div>
+              <span className="material-symbols-outlined text-[#bfc9c1] group-hover:text-[#0f5238] group-hover:translate-x-0.5 transition-all">
+                chevron_right
+              </span>
+            </button>
+
             {/* Offline Storage Cache */}
             <button
               onClick={() => {
@@ -199,7 +230,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
                 <div className="flex flex-col">
                   <span className="text-sm md:text-base font-bold text-[#191c1a]">Offline Storage Cache</span>
                   <span className="text-xs text-[#707973]">
-                    {cacheStats.count} cached dossiers ({cacheStats.sizeKB} KB storage)
+                    {cacheStats.count} cached dossiers ({cacheStats.sizeKB} storage)
                   </span>
                 </div>
               </div>
@@ -299,7 +330,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
                 </div>
                 <div className="flex flex-col">
                   <span className="text-sm md:text-base font-bold text-[#191c1a]">About TRUVA Platform</span>
-                  <span className="text-xs text-[#707973]">Version 2.4.0 (Build 890) • Legal Metrology Intelligence</span>
+                  <span className="text-xs text-[#707973]">Version 2.4.0 • Legal Metrology &amp; Fair Price</span>
                 </div>
               </div>
               <span className="material-symbols-outlined text-[#bfc9c1] group-hover:text-[#0f5238] group-hover:translate-x-0.5 transition-all">
@@ -340,6 +371,67 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
               </button>
             </div>
 
+            {activeModal === 'vision' && (
+              <div className="space-y-3.5 text-xs text-[#404943]">
+                <p className="leading-relaxed">
+                  TRUVA uses <strong>xAI Grok Vision</strong> to read real product names, MRPs, net weights, dates, and manufacturer details directly from uploaded package photos, falling back to on-device OCR if offline.
+                </p>
+
+                <div className="space-y-2">
+                  <label className="block font-bold text-[#191c1a]">Override / Update Grok API Key (Optional)</label>
+                  <input
+                    type="password"
+                    value={grokInputKey}
+                    onChange={(e) => setGrokInputKey(e.target.value)}
+                    placeholder="xai-..."
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#bfc9c1] bg-[#f8faf6] font-mono text-xs outline-none focus:border-[#0f5238]"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGrokApiKey(grokInputKey);
+                        setGrokTestStatus({
+                          success: true,
+                          message: grokInputKey.trim()
+                            ? 'Custom Grok key saved in browser.'
+                            : 'Cleared custom key; using environment key if set.',
+                        });
+                      }}
+                      className="flex-1 py-2 rounded-xl bg-[#eef1ed] hover:bg-[#d8deda] text-[#191c1a] font-bold cursor-pointer"
+                    >
+                      Save Key
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isTestingGrok}
+                      onClick={async () => {
+                        setIsTestingGrok(true);
+                        const result = await testGrokApiKey(grokInputKey || undefined);
+                        setGrokTestStatus(result);
+                        setIsTestingGrok(false);
+                      }}
+                      className="flex-1 py-2 rounded-xl bg-[#0f5238] hover:bg-[#184835] text-white font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      {isTestingGrok ? 'Testing...' : 'Test Grok Key'}
+                    </button>
+                  </div>
+                </div>
+
+                {grokTestStatus && (
+                  <div
+                    className={`p-3 rounded-xl border text-xs leading-relaxed ${
+                      grokTestStatus.success
+                        ? 'bg-[#dcfce7] border-[#95d4b3] text-[#0f5238]'
+                        : 'bg-[#fef2f2] border-[#fecaca] text-[#991b1b]'
+                    }`}
+                  >
+                    {grokTestStatus.message}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Offline Cache Modal */}
             {activeModal === 'cache' && (
               <div className="space-y-3.5 text-xs text-[#404943]">
@@ -354,7 +446,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
                   </div>
                   <div className="flex justify-between">
                     <span className="font-semibold text-[#191c1a]">Storage Footprint:</span>
-                    <span className="font-bold text-[#191c1a]">{cacheStats.sizeKB} KB</span>
+                    <span className="font-bold text-[#191c1a]">{cacheStats.sizeKB}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="font-semibold text-[#191c1a]">Last Synchronized:</span>
@@ -389,7 +481,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
                 {(['system', 'light', 'dark'] as const).map((mode) => (
                   <button
                     key={mode}
-                    onClick={() => setAppearanceMode(mode)}
+                    onClick={() => {
+                      triggerSelectionHaptic();
+                      setAppearanceMode(mode);
+                    }}
                     className={`w-full p-3.5 rounded-xl border text-left flex justify-between items-center cursor-pointer transition-all ${
                       appearanceMode === mode
                         ? 'border-[#0f5238] bg-[#dcfce7]/40 font-bold text-[#0f5238]'
@@ -436,7 +531,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
             {activeModal === 'about' && (
               <div className="space-y-2 text-xs text-[#404943] leading-relaxed">
                 <p>
-                  <strong className="text-[#191c1a]">TRUVA:</strong> Legal Metrology Label Verification &amp; Statutory Product Intelligence Platform for field inspectors, enforcement officers, and conscious consumers.
+                  <strong className="text-[#191c1a]">TRUVA:</strong> Packaged Commodity Label Verification &amp; Legal Metrology Platform for citizens and field officers.
                 </p>
                 <p>
                   Engineered with sub-pixel typography, WCAG AA compliance, and cryptographic audit trails.

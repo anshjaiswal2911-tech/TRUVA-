@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Product } from '../types';
 import { MOCK_PRODUCTS } from '../data/mockProducts';
 import { triggerSelectionHaptic } from '../services/haptics';
+import { FairPriceCalculator } from './FairPriceCalculator';
 
 interface ProductCompareViewProps {
   productA?: Product;
@@ -423,6 +424,9 @@ export const ProductCompareView: React.FC<ProductCompareViewProps> = ({
           </div>
         </div>
       </section>
+
+      {/* Real-Life Custom Pack Calculator */}
+      <FairPriceCalculator compact />
 
     </div>
   );

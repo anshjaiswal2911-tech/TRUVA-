@@ -135,7 +135,7 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ initialRole = 'con
           </div>
 
           <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.14em] text-[#525e56]">
-            Legal Metrology Regulatory Intelligence
+            Packaged Commodity &amp; Legal Metrology
           </span>
         </div>
 
@@ -476,20 +476,20 @@ export const AuthGateModal: React.FC<AuthGateModalProps> = ({ initialRole = 'con
               {/* Pre-configured Account 2 */}
               <button
                 type="button"
-                onClick={() => handleSelectGoogleAccount('judge.sih@gov.in', 'Smart India Hackathon Evaluator')}
+                onClick={() => handleSelectGoogleAccount('demo.citizen@gmail.com', 'Demo Citizen')}
                 className="w-full flex items-center gap-3 p-2.5 rounded-xl hover:bg-[#f8faf6] border border-[#e5e9e4] hover:border-[#0058be] text-left transition-all cursor-pointer group"
               >
                 <img
-                  src="https://ui-avatars.com/api/?name=SIH+Judge&background=0058BE&color=fff&bold=true"
+                  src="https://ui-avatars.com/api/?name=Demo+Citizen&background=0058BE&color=fff&bold=true"
                   alt="Avatar"
                   className="w-9 h-9 rounded-full shrink-0 border border-[#0058be]/20"
                 />
                 <div className="flex-1 min-w-0">
                   <div className="text-xs font-bold text-[#191c1a] group-hover:text-[#0058be] truncate">
-                    SIH Judge / Ministry Evaluator
+                    Demo Citizen Account
                   </div>
                   <div className="text-[11px] text-[#707973] truncate">
-                    judge.sih@gov.in
+                    demo.citizen@gmail.com
                   </div>
                 </div>
                 <span className="material-symbols-outlined text-[18px] text-[#707973] group-hover:text-[#0058be]">

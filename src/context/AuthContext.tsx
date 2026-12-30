@@ -10,6 +10,7 @@ export interface AuthProfile {
   fullName?: string;
   avatarUrl?: string;
   role: UserRole;
+  baseRole?: UserRole;
   badgeNumber?: string;
   officerId?: string;
   jurisdiction?: string;
@@ -22,6 +23,7 @@ interface AuthContextType {
   role: UserRole | null;
   isInspector: boolean;
   isConsumer: boolean;
+  canSwitchRole: boolean;
   isAuthenticated: boolean;
   isLoading: boolean;
   authError: string | null;
@@ -89,6 +91,7 @@ function buildProfile(user: User | null, role: UserRole): AuthProfile | null {
       fullName: user.user_metadata?.full_name || 'Rajesh Sharma',
       avatarUrl: user.user_metadata?.avatar_url,
       role: 'inspector',
+      baseRole: 'inspector',
       badgeNumber: '#889021',
       officerId: 'INS-RAJESH-889021',
       jurisdiction: 'Zone 4 (Central Metrology Division)',
@@ -101,6 +104,7 @@ function buildProfile(user: User | null, role: UserRole): AuthProfile | null {
     fullName: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Verified Consumer',
     avatarUrl: user.user_metadata?.avatar_url,
     role: 'consumer',
+    baseRole: 'consumer',
   };
 }
 
@@ -482,15 +486,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   /**
-   * Fast Mode Switcher for SIH Judge Demonstration
+   * Role switcher:
+   * - Inspectors hold dual access (can switch between Inspector Desk and Consumer View).
+   * - Consumers only have Consumer access (cannot switch into Inspector mode).
    */
   const switchRoleDemo = useCallback((newRole: UserRole) => {
+    const hasOfficerBase =
+      profile?.baseRole === 'inspector' ||
+      profile?.role === 'inspector' ||
+      (profile?.email || '').toLowerCase().endsWith('@legalmetrology.gov.in');
+
     if (newRole === 'inspector') {
+      // Allow initial demo entry only if unauthenticated OR already an authorized inspector
+      if (profile && !hasOfficerBase) {
+        setAuthError('Inspector access is restricted to verified officers.');
+        return;
+      }
       const officerProfile: AuthProfile = {
         id: 'ins-officer-rajesh',
         email: 'rajesh.sharma@legalmetrology.gov.in',
         fullName: 'Rajesh Sharma',
         role: 'inspector',
+        baseRole: 'inspector',
         badgeNumber: '#889021',
         officerId: 'INS-RAJESH-889021',
         jurisdiction: 'Zone 4 (Central Metrology Division)',
@@ -516,11 +533,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         : 'priyanjali.jaiswal@gmail.com';
 
       const citizenProfile: AuthProfile = {
-        id: `consumer-${Date.now()}`,
+        id: hasOfficerBase ? 'ins-officer-rajesh' : `consumer-${Date.now()}`,
         email: consumerEmail,
         fullName: consumerName,
         avatarUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(consumerName)}&background=1d4ed8&color=fff&bold=true`,
         role: 'consumer',
+        baseRole: hasOfficerBase ? 'inspector' : 'consumer',
       };
       const mockUser = {
         id: citizenProfile.id,
@@ -569,6 +587,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       role,
       isInspector: role === 'inspector',
       isConsumer: role === 'consumer',
+      canSwitchRole:
+        role === 'inspector' ||
+        profile?.baseRole === 'inspector' ||
+        (profile?.email || '').toLowerCase().endsWith('@legalmetrology.gov.in'),
       isAuthenticated: Boolean(user && role),
       isLoading,
       authError,

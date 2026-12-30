@@ -16,7 +16,7 @@ export const MOCK_PRODUCTS: Product[] = [
     countryOfOrigin: 'India',
     manufacturerName: 'Adani Wilmar Limited',
     inspectionDate: '11 Oct 2026',
-    imageUrl: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/images/saffola_oil.jpg',
     imageAlt: 'Fortune Refined Oil Pouch Pack',
     overallVerdict: 'Compliant',
     overallSummary: {
