@@ -208,10 +208,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
                 <div className="flex flex-col">
                   <span className="text-sm md:text-base font-bold text-[#191c1a]">Free OCR &amp; Vision Keys</span>
                   <span className="text-xs text-[#707973]">
-                    {hasGrokApiKey()
-                      ? 'Free Groq Vision (Qwen 3.8) + Tesseract OCR + Open Food Facts active'
-                      : hasGeminiApiKey()
-                      ? 'Free Gemini Vision + Tesseract OCR + Open Food Facts active'
+                    {hasGeminiApiKey()
+                      ? 'Gemini Vision + Tesseract OCR + Open Food Facts active'
+                      : hasGrokApiKey()
+                      ? 'Groq / Grok Vision + Tesseract OCR + Open Food Facts active'
                       : '100% Free Tesseract OCR + Open Food Facts Barcode active'}
                   </span>
                 </div>
@@ -427,12 +427,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
                 </div>
 
                 <div className="space-y-2 pt-2 border-t border-[#e1e3df]">
-                  <label className="block font-bold text-[#191c1a]">Free Groq API Key (gsk_... from console.groq.com)</label>
+                  <label className="block font-bold text-[#191c1a]">Free Groq (gsk_...) or xAI Grok Key</label>
                   <input
                     type="password"
                     value={grokInputKey}
                     onChange={(e) => setGrokInputKey(e.target.value)}
-                    placeholder="gsk_..."
+                    placeholder="gsk_... or xai-..."
                     className="w-full px-3 py-2.5 rounded-xl border border-[#bfc9c1] bg-[#f8faf6] font-mono text-xs outline-none focus:border-[#0f5238]"
                   />
                   <div className="flex gap-2">
@@ -443,13 +443,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
                         setGrokTestStatus({
                           success: true,
                           message: grokInputKey.trim()
-                            ? 'Groq key saved in browser.'
-                            : 'Cleared custom Groq key; using .env key if set.',
+                            ? 'Grok key saved in browser.'
+                            : 'Cleared Grok key.',
                         });
                       }}
                       className="flex-1 py-2 rounded-xl bg-[#eef1ed] hover:bg-[#d8deda] text-[#191c1a] font-bold cursor-pointer"
                     >
-                      Save Groq Key
+                      Save Grok Key
                     </button>
                     <button
                       type="button"
@@ -462,7 +462,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onSignOut, userId, o
                       }}
                       className="flex-1 py-2 rounded-xl bg-[#191c1a] hover:bg-[#333] text-white font-bold cursor-pointer disabled:opacity-60"
                     >
-                      Test Groq Key
+                      Test Grok Key
                     </button>
                   </div>
                 </div>
