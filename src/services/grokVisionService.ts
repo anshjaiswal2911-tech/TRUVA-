@@ -52,8 +52,54 @@ export function hasGrokApiKey(): boolean {
   return Boolean(getGrokApiKey());
 }
 
+async function callServerVisionProxy(imageDataUrl: string, prompt: string): Promise<{ content: string; engine: string } | null> {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 14000);
+    const res = await fetch('/api/vision', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageDataUrl, prompt }),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    if (!res.ok) {
+      return null;
+    }
+    const data = await res.json().catch(() => null);
+    if (data && typeof data.content === 'string' && data.content.trim()) {
+      return { content: data.content, engine: data.engine || 'Groq Vision (Server Secret)' };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export async function testGrokApiKey(customKey?: string): Promise<{ success: boolean; message: string }> {
-  const key = customKey?.trim() || getGrokApiKey();
+  const explicitKey = customKey?.trim();
+  if (!explicitKey) {
+    // Check Vercel serverless proxy first if available
+    try {
+      const proxyRes = await fetch('/api/vision', { method: 'GET' });
+      if (proxyRes.ok) {
+        const info = await proxyRes.json().catch(() => null);
+        if (info?.configured) {
+          return {
+            success: Boolean(info.active),
+            message: info.active
+              ? `${info.label || 'Server Vision'} is active (Secret key protected on server).`
+              : `Server key error: ${info.message || 'Inactive'}`,
+          };
+        }
+      }
+    } catch {
+      // Ignore proxy miss in local Vite dev
+    }
+  }
+
+  const key = explicitKey || getGrokApiKey();
   if (!key) {
     return { success: false, message: 'No Groq (gsk_...) or xAI Grok API key configured.' };
   }
@@ -198,81 +244,93 @@ export async function analyzePackagingWithGrokVision(
   fileOrBlob: File | Blob,
   customImageUrl?: string
 ): Promise<Product> {
-  const apiKey = getGrokApiKey();
-  if (!apiKey) {
-    throw new Error('Grok (xAI) API key is not configured.');
-  }
-
   const optimizedBlob = await resizeImageForInspection(fileOrBlob, 1024);
   const dataUrl = await blobToDataUrl(optimizedBlob);
 
-  const { baseUrl, models: visionModels, label: engineLabel } = detectProvider(apiKey);
   let parsedData: GrokExtractionResponse | null = null;
   let lastError: Error | null = null;
+  let engineLabel = 'Groq Vision';
 
-  for (const model of visionModels) {
+  // 1. Try secure Vercel serverless proxy (/api/vision) first (keeps GROQ_API_KEY secret!)
+  const proxyResult = await callServerVisionProxy(dataUrl, GROK_METROLOGY_PROMPT);
+  if (proxyResult?.content) {
     try {
-      const response = await fetch(`${baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          temperature: 0.1,
-          messages: [
-            {
-              role: 'user',
-              content: [
-                {
-                  type: 'image_url',
-                  image_url: {
-                    url: dataUrl,
+      parsedData = extractJsonObject(proxyResult.content);
+      engineLabel = proxyResult.engine;
+    } catch {
+      // Fall through to direct key if malformed JSON
+    }
+  }
+
+  // 2. Fallback to direct client key if configured locally (.env or Settings)
+  const apiKey = getGrokApiKey();
+  if (!parsedData && apiKey) {
+    const { baseUrl, models: visionModels, label } = detectProvider(apiKey);
+    engineLabel = label;
+
+    for (const model of visionModels) {
+      try {
+        const response = await fetch(`${baseUrl}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model,
+            temperature: 0.1,
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  {
+                    type: 'image_url',
+                    image_url: {
+                      url: dataUrl,
+                    },
                   },
-                },
-                {
-                  type: 'text',
-                  text: GROK_METROLOGY_PROMPT,
-                },
-              ],
-            },
-          ],
-        }),
-      });
+                  {
+                    type: 'text',
+                    text: GROK_METROLOGY_PROMPT,
+                  },
+                ],
+              },
+            ],
+          }),
+        });
 
-      if (!response.ok) {
-        const errBody = await response.json().catch(() => null);
-        const msg = errBody?.error?.message || errBody?.error || `HTTP ${response.status}`;
-        const err = new Error(`Grok Vision (${response.status}): ${msg}`);
-        // Don't retry other models if account lacks credits or key is invalid
-        if (response.status === 401 || response.status === 403) {
-          throw err;
+        if (!response.ok) {
+          const errBody = await response.json().catch(() => null);
+          const msg = errBody?.error?.message || errBody?.error || `HTTP ${response.status}`;
+          const err = new Error(`Grok Vision (${response.status}): ${msg}`);
+          if (response.status === 401 || response.status === 403) {
+            throw err;
+          }
+          lastError = err;
+          continue;
         }
-        lastError = err;
-        continue;
-      }
 
-      const payload = await response.json();
-      const content = payload?.choices?.[0]?.message?.content;
-      if (!content || typeof content !== 'string') {
-        throw new Error('Grok Vision returned an empty response.');
-      }
+        const payload = await response.json();
+        const content = payload?.choices?.[0]?.message?.content;
+        if (!content || typeof content !== 'string') {
+          throw new Error('Vision returned an empty response.');
+        }
 
-      parsedData = extractJsonObject(content);
-      if (parsedData?.name) {
-        break;
-      }
-    } catch (err: any) {
-      lastError = err instanceof Error ? err : new Error(String(err));
-      if (lastError.message.includes('401') || lastError.message.includes('403')) {
-        throw lastError;
+        parsedData = extractJsonObject(content);
+        if (parsedData?.name) {
+          break;
+        }
+      } catch (err: any) {
+        lastError = err instanceof Error ? err : new Error(String(err));
+        if (lastError.message.includes('401') || lastError.message.includes('403')) {
+          throw lastError;
+        }
       }
     }
   }
 
   if (!parsedData) {
-    throw lastError || new Error('Failed to analyze packaging with Grok Vision.');
+    throw lastError || new Error('Vision extraction unavailable.');
   }
 
   const inspId = `INS-2026-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;

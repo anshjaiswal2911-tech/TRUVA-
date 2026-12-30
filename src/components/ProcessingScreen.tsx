@@ -4,7 +4,7 @@ import { triggerScanSuccessHaptic } from '../services/haptics';
 import { inspectProductImage } from '../services/apiService';
 import { analyzePackagingWithClientOcr } from '../services/clientOcrService';
 import { hasGeminiApiKey, analyzePackagingWithGeminiVision } from '../services/geminiVisionService';
-import { hasGrokApiKey, analyzePackagingWithGrokVision } from '../services/grokVisionService';
+import { analyzePackagingWithGrokVision } from '../services/grokVisionService';
 
 interface ProcessingScreenProps {
   product: Product;
@@ -491,13 +491,11 @@ export const ProcessingScreen: React.FC<ProcessingScreenProps> = ({
         let finalProduct: Product | null = null;
 
         if (fileBlob) {
-          // Priority 1: xAI Grok Multimodal Vision (real pixel-level packaging extraction)
-          if (hasGrokApiKey()) {
-            try {
-              finalProduct = await analyzePackagingWithGrokVision(fileBlob, customImage);
-            } catch (grokErr: any) {
-              console.warn('[Inspection] Grok Vision note, falling back:', grokErr?.message || grokErr);
-            }
+          // Priority 1: Groq / Grok Multimodal Vision (via secure /api/vision server proxy or local key)
+          try {
+            finalProduct = await analyzePackagingWithGrokVision(fileBlob, customImage);
+          } catch (grokErr: any) {
+            console.warn('[Inspection] Vision note, falling back:', grokErr?.message || grokErr);
           }
 
           // Priority 2: Gemini Multimodal Vision AI (if configured)
