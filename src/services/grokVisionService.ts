@@ -1,25 +1,32 @@
 import { Product, DetailedModule, KeyFinding, Verdict, ModuleStatus } from '../types';
 import { resizeImageForInspection } from './apiService';
 
-const GROK_API_KEY_STORAGE = 'truva_grok_api_key';
+const GROQ_API_KEY_STORAGE = 'truva_groq_api_key';
+const LEGACY_GROK_KEY_STORAGE = 'truva_grok_api_key';
+const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
 const XAI_BASE_URL = 'https://api.x.ai/v1';
 
 export function getGrokApiKey(): string | null {
   if (typeof window !== 'undefined') {
-    const local = localStorage.getItem(GROK_API_KEY_STORAGE);
-    if (local && local.trim().length > 10) return local.trim();
+    const localGroq = localStorage.getItem(GROQ_API_KEY_STORAGE);
+    if (localGroq && localGroq.trim().length > 10) return localGroq.trim();
+    const localLegacy = localStorage.getItem(LEGACY_GROK_KEY_STORAGE);
+    if (localLegacy && localLegacy.trim().length > 10) return localLegacy.trim();
   }
-  const envKey = (import.meta.env.VITE_GROK_API_KEY || '').trim();
-  if (envKey && envKey.length > 10) return envKey;
+  const envGroq = (import.meta.env.VITE_GROQ_API_KEY || '').trim();
+  if (envGroq && envGroq.length > 10) return envGroq;
+  const envLegacy = (import.meta.env.VITE_GROK_API_KEY || '').trim();
+  if (envLegacy && envLegacy.length > 10) return envLegacy;
   return null;
 }
 
 export function setGrokApiKey(key: string): void {
   if (typeof window === 'undefined') return;
   if (!key || key.trim() === '') {
-    localStorage.removeItem(GROK_API_KEY_STORAGE);
+    localStorage.removeItem(GROQ_API_KEY_STORAGE);
+    localStorage.removeItem(LEGACY_GROK_KEY_STORAGE);
   } else {
-    localStorage.setItem(GROK_API_KEY_STORAGE, key.trim());
+    localStorage.setItem(GROQ_API_KEY_STORAGE, key.trim());
   }
 }
 
@@ -27,14 +34,26 @@ export function hasGrokApiKey(): boolean {
   return Boolean(getGrokApiKey());
 }
 
+function getProviderConfig(key: string) {
+  const isGroq = key.startsWith('gsk_');
+  return {
+    providerName: isGroq ? 'Groq Vision' : 'xAI Grok Vision',
+    baseUrl: isGroq ? GROQ_BASE_URL : XAI_BASE_URL,
+    models: isGroq ? ['qwen/qwen3.8-27b'] : ['grok-2-vision-1212', 'grok-4'],
+    isGroq,
+  };
+}
+
 export async function testGrokApiKey(customKey?: string): Promise<{ success: boolean; message: string }> {
   const key = customKey?.trim() || getGrokApiKey();
   if (!key) {
-    return { success: false, message: 'No Grok (xAI) API key configured.' };
+    return { success: false, message: 'No Groq / Grok API key configured.' };
   }
 
+  const { providerName, baseUrl } = getProviderConfig(key);
+
   try {
-    const res = await fetch(`${XAI_BASE_URL}/models`, {
+    const res = await fetch(`${baseUrl}/models`, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${key}`,
@@ -46,13 +65,13 @@ export async function testGrokApiKey(customKey?: string): Promise<{ success: boo
       const count = Array.isArray(data?.data) ? data.data.length : 0;
       return {
         success: true,
-        message: `Grok (xAI) API key is active (${count} models accessible).`,
+        message: `${providerName} key is active (${count} models accessible).`,
       };
     }
 
     const errBody = await res.json().catch(() => null);
-    const errMsg = errBody?.error || errBody?.message || `HTTP ${res.status}`;
-    return { success: false, message: `xAI API error (${res.status}): ${errMsg}` };
+    const errMsg = errBody?.error?.message || errBody?.error || errBody?.message || `HTTP ${res.status}`;
+    return { success: false, message: `${providerName} error (${res.status}): ${errMsg}` };
   } catch (err: any) {
     return { success: false, message: `Network error: ${err?.message || String(err)}` };
   }
@@ -73,7 +92,7 @@ async function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-interface GrokExtractionResponse {
+interface VisionExtractionResponse {
   name: string;
   brand: string;
   category: string;
@@ -110,22 +129,22 @@ interface GrokExtractionResponse {
   };
 }
 
-const GROK_METROLOGY_PROMPT = `
-You are a Legal Metrology Inspector inspecting a real packaged commodity photo under India's Legal Metrology (Packaged Commodities) Rules, 2011.
-Extract ONLY real information visible in the image. If any field is not clearly visible on the side photographed, state "Not visible on photographed side" instead of inventing fake numbers.
+const VISION_METROLOGY_PROMPT = `
+You are inspecting a real packaged commodity photo under India's Legal Metrology (Packaged Commodities) Rules, 2011.
+Read ONLY real information visible in the image. If any field is not clearly visible on the face photographed, return "Not visible on photographed side" instead of guessing.
 
 Return ONLY valid JSON matching this schema:
 {
   "name": "Exact product name printed on package",
   "brand": "Brand name",
-  "category": "Product category (e.g. Packaged Snacks, Beverages, Staples & Grains, Personal Care, Dairy)",
+  "category": "Product category (e.g. Packaged Snacks, Instant Noodles, Beverages, Staples, Personal Care, Dairy)",
   "barcode": "EAN/UPC digits if visible, else Not visible",
   "mrp": "Exact MRP printed (e.g. ₹20.00 (Incl. of all taxes)) or Not visible on photographed side",
   "mrpValue": 20,
-  "quantity": "Exact net weight/volume printed (e.g. 48 g, 500 ml, 1 kg) or Not visible on photographed side",
-  "quantityValue": 48,
+  "quantity": "Exact net weight/volume printed (e.g. 70 g, 500 ml, 1 kg) or Not visible on photographed side",
+  "quantityValue": 70,
   "quantityUnit": "g",
-  "unitSalePrice": "Printed USP or computed ₹/g or ₹/ml if both MRP and quantity are visible",
+  "unitSalePrice": "Printed USP or computed ₹/100g or ₹/100ml if both MRP and quantity are visible",
   "mfgDate": "Printed mfg/pkd date or Not visible",
   "expDate": "Printed expiry/best before or Not visible",
   "countryOfOrigin": "Printed country of origin or Not visible",
@@ -155,16 +174,17 @@ Return ONLY valid JSON matching this schema:
 }
 `;
 
-function extractJsonObject(raw: string): GrokExtractionResponse {
+function extractJsonObject(raw: string): VisionExtractionResponse {
   const trimmed = raw.trim();
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = fenced ? fenced[1].trim() : trimmed;
   const firstBrace = candidate.indexOf('{');
   const lastBrace = candidate.lastIndexOf('}');
-  const jsonSlice = firstBrace !== -1 && lastBrace > firstBrace
-    ? candidate.slice(firstBrace, lastBrace + 1)
-    : candidate;
-  return JSON.parse(jsonSlice) as GrokExtractionResponse;
+  const jsonSlice =
+    firstBrace !== -1 && lastBrace > firstBrace
+      ? candidate.slice(firstBrace, lastBrace + 1)
+      : candidate;
+  return JSON.parse(jsonSlice) as VisionExtractionResponse;
 }
 
 export async function analyzePackagingWithGrokVision(
@@ -173,19 +193,19 @@ export async function analyzePackagingWithGrokVision(
 ): Promise<Product> {
   const apiKey = getGrokApiKey();
   if (!apiKey) {
-    throw new Error('Grok (xAI) API key is not configured.');
+    throw new Error('Groq / Grok Vision API key is not configured.');
   }
 
+  const { providerName, baseUrl, models, isGroq } = getProviderConfig(apiKey);
   const optimizedBlob = await resizeImageForInspection(fileOrBlob, 1024);
   const dataUrl = await blobToDataUrl(optimizedBlob);
 
-  const visionModels = ['grok-2-vision-1212', 'grok-4', 'grok-4-fast-non-reasoning'];
-  let parsedData: GrokExtractionResponse | null = null;
+  let parsedData: VisionExtractionResponse | null = null;
   let lastError: Error | null = null;
 
-  for (const model of visionModels) {
+  for (const model of models) {
     try {
-      const response = await fetch(`${XAI_BASE_URL}/chat/completions`, {
+      const response = await fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -194,20 +214,18 @@ export async function analyzePackagingWithGrokVision(
         body: JSON.stringify({
           model,
           temperature: 0.1,
+          max_tokens: 1024,
           messages: [
             {
               role: 'user',
               content: [
                 {
                   type: 'image_url',
-                  image_url: {
-                    url: dataUrl,
-                    detail: 'high',
-                  },
+                  image_url: isGroq ? { url: dataUrl } : { url: dataUrl, detail: 'high' },
                 },
                 {
                   type: 'text',
-                  text: GROK_METROLOGY_PROMPT,
+                  text: VISION_METROLOGY_PROMPT,
                 },
               ],
             },
@@ -218,8 +236,7 @@ export async function analyzePackagingWithGrokVision(
       if (!response.ok) {
         const errBody = await response.json().catch(() => null);
         const msg = errBody?.error?.message || errBody?.error || `HTTP ${response.status}`;
-        const err = new Error(`Grok Vision (${response.status}): ${msg}`);
-        // Don't retry other models if account lacks credits or key is invalid
+        const err = new Error(`${providerName} (${response.status}): ${msg}`);
         if (response.status === 401 || response.status === 403) {
           throw err;
         }
@@ -230,7 +247,7 @@ export async function analyzePackagingWithGrokVision(
       const payload = await response.json();
       const content = payload?.choices?.[0]?.message?.content;
       if (!content || typeof content !== 'string') {
-        throw new Error('Grok Vision returned an empty response.');
+        throw new Error(`${providerName} returned an empty response.`);
       }
 
       parsedData = extractJsonObject(content);
@@ -246,7 +263,7 @@ export async function analyzePackagingWithGrokVision(
   }
 
   if (!parsedData) {
-    throw lastError || new Error('Failed to analyze packaging with Grok Vision.');
+    throw lastError || new Error(`Failed to analyze packaging with ${providerName}.`);
   }
 
   const inspId = `INS-2026-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
@@ -381,9 +398,9 @@ export async function analyzePackagingWithGrokVision(
       status: finalVerdict === 'Compliant' ? 'Verified' : 'Requires Verification',
       statusType: finalVerdict === 'Compliant' ? 'success' : 'warning',
       subtitle: 'Legal Metrology Act, 2009 & PCR Rules 2011',
-      primaryFinding: 'Extracted directly from uploaded packaging image via Grok Multimodal Vision.',
+      primaryFinding: `Extracted directly from uploaded packaging image via ${providerName}.`,
       details: [
-        { label: 'Inspection Engine', value: 'xAI Grok Vision' },
+        { label: 'Inspection Engine', value: `${providerName} (${models[0]})` },
         { label: 'Inspection Reference', value: inspId },
       ],
     },
